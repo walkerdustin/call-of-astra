@@ -42,12 +42,21 @@ vec3 edgeAA(vec2 p,vec3 center){
   float lo=min(min(sides.r,sides.g),min(sides.b,sides.a));
   float c=sqrt(lum(center));
   float span=max(hi,c)-min(lo,c);
+  #ifdef MULTISAMPLED
+  // Hardware samples resolve geometry without motion history. Restore a little
+  // texture detail after filtering, bounded to keep bright edges free of halos.
+  vec3 limit=.47*center+.008;
+  vec3 detail=clamp(center-.25*(n+s+e+w),-limit,limit);
+  float weight=1.-smoothstep(.08,.47,span/(hi+.023));
+  return max(vec3(0.),center+clarity*detail*mix(.51,2.4,weight));
+  #else
   if(span<max(.042,max(c,hi)*.128))return max(vec3(0.),center+clarity*(center-.25*(n+s+e+w)));
   vec2 dir=vec2(sides.y-sides.x,sides.z-sides.w);
   dir=dir/(max(abs(dir.x),abs(dir.y))+.0002);
   vec3 aa=(tap(p-dir*pixel*.625)+tap(p+dir*pixel*.625))*.5;
   float contrast=abs(.25*dot(sides,vec4(1.))-c)/span;
   return mix(mix(center,aa,.61),.25*(n+s+e+w),clamp(contrast*.55,.08,.381));
+  #endif
 }
 void main(){
   vec2 p=vUv;

@@ -11,7 +11,7 @@ const result=await inChrome(async page=>page.evaluate(async()=>{
   const flush=()=>gl.readPixels(8,8,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
   const idle={dx:0,dy:0,side:0,ahead:0,run:false,jump:false,aim:false,crouch:false,inspect:false,shoot:false,reload:false}
   const out=[]
-  for(const [scale,name] of [[1,'trial'],[1,'opening'],[4/3,'trial'],[2,'opening']]){
+  for(const [scale,name] of [[1,'trial'],[1.2,'trial'],[1.2,'opening'],[4/3,'trial'],[2,'opening']]){
     stage.resize(scale)
     game.menu.show(null)
     director.reset()
@@ -42,8 +42,9 @@ const result=await inChrome(async page=>page.evaluate(async()=>{
     const mean=durations.reduce((a,b)=>a+b)/count
     out.push({name,width:gl.drawingBufferWidth,height:gl.drawingBufferHeight,meanMs:+mean.toFixed(2),medianMs:+durations[6].toFixed(2),slowestBatchMs:+durations.at(-1).toFixed(2),throughput:Math.round(1000/mean),drawCalls:stage.renderer.info.render.calls,triangles:stage.renderer.info.render.triangles,error:gl.getError()})
   }
-  return {gpu:debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):'Unknown GPU',out}
+  return {gpu:debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):'Unknown GPU',samples:stage.post.main.samples,out}
 }),{mode:'capture'})
+console.log('MSAA samples',result.samples)
 console.table(result.out)
 await writeFile('.work/renderer.json',JSON.stringify(result,null,2))
 if(result.out.some(row=>row.error))throw Error('WebGL errors rendering benchmark')

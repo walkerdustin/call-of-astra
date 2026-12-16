@@ -4,6 +4,7 @@ attribute vec4 finish;
 attribute vec4 mark;
 attribute vec4 baked;
 uniform mat4 lightVP;
+uniform mat4 movingVP;
 varying vec3 vWorld;
 varying vec3 vLocal;
 varying vec3 vNormal;
@@ -13,6 +14,7 @@ varying vec4 vBase;
 varying vec4 vFinish;
 varying vec4 vLight;
 varying vec3 vShadow;
+varying vec3 vMoving;
 
 void main(){
   vec3 n = (packedNormal.xyz - step(128.0, packedNormal.xyz)*256.) / 127.;
@@ -27,6 +29,7 @@ void main(){
   vec4 world = modelMatrix * vec4(position,1.);
   vWorld = world.xyz;
   vShadow = (lightVP * world).xyz*.5+.5;
+  vMoving = (movingVP * world).xyz*.5+.5;
   gl_Position = projectionMatrix * viewMatrix * world;
   #ifdef FIRST_PERSON
     // Reserve the near half of the depth range for the first-person rig.

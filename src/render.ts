@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { sun } from './shared.ts'
+import { SunMap } from './sun.ts'
+import { Telemetry } from './telemetry.ts'
 import type { Model, Textures } from './assets.ts'
 import { hdr, Post } from './post.ts'
 import vertexShader from './glsl/solid.vert?raw'
@@ -9,18 +11,6 @@ import skyFrag from './glsl/sky.frag?raw'
 const X = new T.Vector3(1,0,0), Y=new T.Vector3(0,1,0)
 const center=new T.Vector3(0,3.8,0)
 const vectors=(count:number)=>Array.from({length:count},()=>new T.Vector3())
-const depthSize=4096
-const shadowMaterial=new T.ShaderMaterial({
-  vertexShader:`
-    attribute vec4 finish;
-    void main(){
-      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-      if(finish.y==6.||finish.y==8.||finish.y==15.)gl_Position=vec4(0.,0.,3.,1.);
-    }`,
-  fragmentShader:'void main(){gl_FragColor=vec4(1.);}',
-  side:T.DoubleSide,colorWrite:false
-})
-
 export class Stage {
   renderer:T.WebGLRenderer
   world=new T.Scene()
@@ -28,7 +18,11 @@ export class Stage {
   camera=new T.PerspectiveCamera(63,1,.04,160)
   nearCamera=new T.PerspectiveCamera(58,1,.008,3)
   post:Post
-  private lightMap=new T.WebGLRenderTarget(depthSize,depthSize)
+  private building=new SunMap(4096,18.65,79)
+  private flying=new SunMap(2048,12.6,45,true)
+  private rig=new SunMap(1024,1.015,3.8,true)
+  private ventilators:{pivot:T.Group,axis:T.Vector3,rate:number}[]=[]
+  private receiver=new T.Group()
   private cube=new T.WebGLCubeRenderTarget(256,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipMapLinearFilter})
   private mirror=hdr()
   private reflectionCamera=new T.PerspectiveCamera()
@@ -40,17 +34,19 @@ export class Stage {
   private warm=false
   private scale=1
   reflection=true
+  telemetry=new Telemetry()
   shared={
     screenHeight:{value:1},
     eye:{value:this.camera.position},cameraRight:{value:X.clone()},cameraUp:{value:Y.clone()},
     impulsePos:{value:vectors(4)},impulseColor:{value:vectors(4)},pods:{value:vectors(6).map(v=>v.set(100,-10,100))},
     time:{value:0},pass:{value:0},optic:{value:0},environment:{value:.74},mirrorLevel:{value:1},
     sunlight:{value:new T.Vector3(...sun).normalize()},
-    lightVP:{value:new T.Matrix4()},mirrorVP:{value:new T.Matrix4()},
-    lightDepth:{value:new T.DepthTexture(depthSize,depthSize,T.UnsignedIntType)},
+    lightVP:{value:this.building.vp},mirrorVP:{value:new T.Matrix4()},
+    lightDepth:{value:this.building.depth},
     mirror:{value:null as T.Texture|null},probe:{value:null as T.Texture|null},
     patina:{value:null as T.Texture|null},aggregate:{value:null as T.Texture|null},
-    markings:{value:null as T.Texture|null},mountain:{value:null as T.Texture|null}
+    markings:{value:null as T.Texture|null},mountain:{value:null as T.Texture|null},
+    telemetry:{value:this.telemetry.texture}
   }
   constructor(canvas:HTMLCanvasElement,art:Textures,room:Model) {
     const renderer=this.renderer=new T.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance',stencil:false})
@@ -61,10 +57,6 @@ export class Stage {
     const u=this.shared
     u.patina.value=art.noise;u.aggregate.value=art.concrete
     u.markings.value=art.atlas;u.mountain.value=art.mountain
-    u.lightDepth.value.minFilter=T.LinearFilter
-    u.lightDepth.value.magFilter=T.LinearFilter
-    u.lightDepth.value.compareFunction=T.LessEqualCompare
-    this.lightMap.depthTexture=u.lightDepth.value
     this.mirror.texture.minFilter=T.LinearMipmapLinearFilter
     this.mirror.texture.generateMipmaps=true
     const base=this.surface()
@@ -74,7 +66,19 @@ export class Stage {
     for(const [name,geo] of Object.entries(room.parts)){
       const m=new T.Mesh(geo,name==='officeGlass'?glass:base)
       m.name=name
-      this.hangar.add(m)
+      if(name.startsWith('fan')||name==='dish'){
+        // Geometry is baked in building coordinates. A pivot restores the
+        // physical axle without repacking vertices or moving the grilles.
+        const pivot=name==='dish'?this.receiver:new T.Group()
+        pivot.position.fromArray(room.meta.nodes[name])
+        m.position.copy(pivot.position).negate()
+        pivot.add(m);this.hangar.add(pivot)
+        if(name!=='dish'){
+          const axis=new T.Vector3(...room.meta.nodes[name+'Axis']).sub(pivot.position)
+          const rate=(2.51+.297*Math.sin(this.ventilators.length*1.78))/Math.sqrt(axis.length())
+          this.ventilators.push({pivot,axis:axis.normalize(),rate})
+        }
+      }else this.hangar.add(m)
     }
     this.floor=this.hangar.getObjectByName('floor') as T.Mesh
     this.world.add(this.hangar)
@@ -86,12 +90,18 @@ export class Stage {
     this.sky.frustumCulled=false
     this.sky.renderOrder=10
     this.world.add(this.sky)
-    this.post=new Post(u)
+    // Float attachments can have a lower MSAA limit than the default framebuffer.
+    const gl=renderer.getContext() as WebGL2RenderingContext
+    const sampleCounts=gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES) as Int32Array | null
+    const samples=sampleCounts?.find(n=>n<=4&&n>1)??0
+    this.post=new Post(u,samples)
     this.resize()
   }
   surface(type:'world'|'gun'|'pod'|'glass'|'optic'='world') {
     const transparent=type==='glass'||type==='optic'
-    const uniforms={...this.shared,damage:{value:0},charge:{value:1},lid:{value:0}}
+    const moving=type==='gun'||type==='optic'?this.rig:this.flying
+    const uniforms={...this.shared,movingVP:{value:moving.vp},movingDepth:{value:moving.depth},
+      damage:{value:0},charge:{value:1},lid:{value:0}}
     return new T.ShaderMaterial({
       vertexShader,fragmentShader,uniforms,transparent,depthWrite:!transparent,
       defines:type==='pod'?{POD:1}:type==='gun'||type==='optic'?{FIRST_PERSON:1}:{}
@@ -112,19 +122,11 @@ export class Stage {
   }
   bakeLighting() {
     const r=this.renderer,u=this.shared
-    const key=new T.OrthographicCamera(-18.65,18.65,18.65,-18.65,.3,79)
-    key.position.copy(center).addScaledVector(u.sunlight.value,37)
-    key.lookAt(center)
-    key.updateMatrixWorld()
-    u.lightVP.value.multiplyMatrices(key.projectionMatrix,key.matrixWorldInverse)
     const glass=this.hangar.getObjectByName('officeGlass')!
     glass.visible=false
     this.sky.visible=false
-    this.world.overrideMaterial=shadowMaterial
-    r.setRenderTarget(this.lightMap)
-    r.clear()
-    r.render(this.world,key)
-    this.world.overrideMaterial=null
+    this.building.update(r,this.world,center)
+    this.flying.update(r,this.world,center)
     this.sky.visible=true;glass.visible=true
     r.setRenderTarget(null)
     const capture=new T.CubeCamera(.11,160,this.cube)
@@ -161,6 +163,10 @@ export class Stage {
     const r=this.renderer, u=this.shared
     r.info.reset()
     u.time.value=t
+    for(const fan of this.ventilators)fan.pivot.quaternion.setFromAxisAngle(fan.axis,fan.rate*t)
+    this.receiver.rotation.y=.56*Math.sin(.279*t)
+    this.flying.update(r,this.world,center)
+    if(this.hands.visible)this.rig.update(r,this.hands,this.camera.position)
     this.camera.updateMatrixWorld()
     u.cameraRight.value.copy(X).applyQuaternion(this.camera.quaternion)
     u.cameraUp.value.copy(Y).applyQuaternion(this.camera.quaternion)

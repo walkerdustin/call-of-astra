@@ -11,7 +11,7 @@ export function clock(t:number,decimal=false){
 const preferencesKey='astra.cold-start.preferences'
 const bestKey='astra.cold-start.high-score'
 const defaults={
-  sensitivity:1,field:63,bob:100,scale:100,reflection:true,
+  sensitivity:1,field:63,bob:100,scale:120,reflection:true,
   volume:78,music:43,announcements:true,muted:false
 }
 type Preferences=typeof defaults

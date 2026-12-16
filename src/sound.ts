@@ -25,7 +25,8 @@ const position=(p:Player,at:Vector3)=>{
  */
 export class Sound {
   private buffers=new Map<Clip,AudioBuffer>()
-  private context?:AudioContext
+  private context?:BaseAudioContext
+  private wantAudio=false
   private active=new Set<Voice>()
   private master?:GainNode
   private deck?:Voice
@@ -54,18 +55,33 @@ export class Sound {
     }
   }
   static count=clips.length
+  /** The offline capture runs this exact mix into a stereo buffer. */
+  connect(c:BaseAudioContext){
+    if(this.context)throw Error('An output is already connected')
+    this.context=c
+    const limiter=c.createDynamicsCompressor()
+    limiter.threshold.value=-7;limiter.knee.value=6;limiter.ratio.value=8
+    limiter.attack.value=.0024;limiter.release.value=.124
+    this.master=c.createGain()
+    this.master.connect(limiter).connect(c.destination)
+  }
   // Only allocate a real output on an explicit gesture.
   unlock(){
+    this.wantAudio=true
     try{
       if(!this.context){
-        const c=this.context=new AudioContext({latencyHint:'interactive'})
-        const limiter=c.createDynamicsCompressor()
-        limiter.threshold.value=-7;limiter.knee.value=6;limiter.ratio.value=8
-        limiter.attack.value=.0024;limiter.release.value=.124
-        this.master=c.createGain()
-        this.master.connect(limiter).connect(c.destination)
+        const c=new AudioContext({latencyHint:'interactive'})
+        this.connect(c)
+        // A pending resume can complete after the mouse has been released,
+        // even if suspend() already observed the suspended state.
+        c.onstatechange=()=>{
+          if(!this.wantAudio&&c.state==='running')this.pause()
+        }
       }
-      void this.context.resume().catch(()=>this.available=false)
+      const c=this.context
+      if(c instanceof AudioContext)void c.resume().then(()=>{
+        if(!this.wantAudio&&c.state==='running')this.pause()
+      }).catch(()=>this.available=false)
     }catch{this.available=false}
   }
   settings(volume:number,music:number,pa:boolean,mute=false){
@@ -73,7 +89,13 @@ export class Sound {
     if(this.master&&this.context)this.master.gain.setTargetAtTime(mute?0:volume,this.context.currentTime,.009)
     this.musicGain(this.scoreLevel,.066)
   }
-  pause(){if(this.context)void this.context.suspend().catch(()=>{})}
+  pause(){
+    this.wantAudio=false
+    const c=this.context
+    if(c instanceof AudioContext)void c.suspend().then(()=>{
+      if(this.wantAudio&&c.state==='suspended')this.unlock()
+    }).catch(()=>{})
+  }
   stop(){
     for(const v of this.active)v.source.stop()
     this.active.clear()

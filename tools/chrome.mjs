@@ -28,6 +28,18 @@ export async function inChrome(fn,{width=1920,height=1080,mode='qa',local,produc
       args:['--enable-gpu','--mute-audio','--disable-background-timer-throttling','--disable-renderer-backgrounding']
     })
     const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1})
+    // On Windows a headless window granted raw mouse input can receive physical
+    // deltas from outside the test. Exercise Chrome's standard pointer lock path
+    // in the automated profile only. The game still handles the lock and events.
+    await page.addInitScript(()=>{
+      const lock=HTMLCanvasElement.prototype.requestPointerLock
+      HTMLCanvasElement.prototype.requestPointerLock=function(options){
+        if(options?.unadjustedMovement){
+          return Promise.reject(new DOMException('Standard mouse in test profile','NotSupportedError'))
+        }
+        return lock.call(this,options)
+      }
+    })
     const errors=[]
     page.on('pageerror',err=>errors.push(err.message))
     page.on('requestfailed',r=>errors.push('Request failed '+r.url().slice(0,120)))

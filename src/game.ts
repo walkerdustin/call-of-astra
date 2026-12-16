@@ -293,6 +293,7 @@ export class Game {
     for(const a of drill.targets)fx.drone(a.pod,a.slot)
     fx.finish(time)
     this.sound.track(drill)
+    stage.telemetry.refresh(time,drill.wave,drill.remaining)
     stage.draw(time)
     this.hud.draw(player,drill,time)
     if(this.finished>1.386)this.end()

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { K, Model, H, TAU, PI, mat, paint, cast, emit, rubber, shade, steel, zinc, orange, yellow, gap, black, white, dice } from './lib.mjs'
+import { T, K, Model, H, TAU, PI, mat, paint, cast, rubber, shade, steel, zinc, orange, yellow, gap, black, white, dice } from './lib.mjs'
 import { red, ivory, blue, iron, graphite, mint, amb, frost, pipe, bumper, rail, fluorescent, container, hauler, barricade, canister, cone, hose, vent, terminal, ladder, gate, corrugated, winch } from './props.mjs'
 
 const b=new Model('hangar',{step:.324})
@@ -459,13 +459,34 @@ function apron() {
       }
     })
   }
-  b.at([-14.171,.762,-14.761],[.83,-.314,0],()=>{
-    b.tube(ivory,[0,1.664,0],.647,.617,undefined,32,1.843)
-    b.tube(white,[0,1.983,0],1.851,.039,undefined,32)
-    for(let i=0;i<4;i++)b.rod(iron,[1.68*Math.cos(H*i),1.977,1.68*Math.sin(H*i)],[0,3.389,0],.026,7)
+  b.node('dish',[-14.171,.762,-14.761])
+  b.piece('dish',()=>b.at([-14.171,.762,-14.761],[.83,-.314,0],()=>{
+    b.tube(iron,[0,.63,0],.276,1.4,undefined,16,.47)
+    b.tube(ivory,[0,1.364,0],.651,.27,undefined,32,.831)
+    b.tube(frost,[0,1.506,0],.575,.048,undefined,48)
+    const bowl=Array.from({length:10},(_,i)=>{
+      const t=i/9
+      return new T.Vector2(.561+1.285*t,1.527+.459*(.43+.57*t)*t)
+    })
+    b.add(new T.LatheGeometry(bowl,48),ivory,[0,-.038,0])
+    b.add(new T.LatheGeometry(bowl.reverse(),48),white,[0,0,0])
+    b.torus(iron,[0,1.986,0],1.853,.037,[H,0,0],48,6)
+    for(let i=0;i<12;i++){
+      const a=i*TAU/12
+      const pt=(r,y)=>[r*Math.cos(a),y,r*Math.sin(a)]
+      b.rod(steel,pt(.512,1.301),pt(1.862,1.965),.052,7,.024)
+      if(i%3===0){
+        b.rod(iron,pt(1.844,1.98),[0,3.389,0],.026,7)
+        b.rod(orange,pt(1.742,2.065),pt(1.574,2.192),.035,7)
+      }
+    }
     b.tube(red,[0,3.417,0],.247,.37,undefined,12)
-  })
-  b.box(steel,[-13.83,.726,-13.766],[.758,2.212,.739])
+    b.tube(iron,[0,3.61,0],.251,.049,undefined,16)
+    b.tube(white,[0,3.68,0],.135,.121,undefined,12)
+  }))
+  b.tube(steel,[-14.171,.368,-14.761],.581,1.02,undefined,12,.472)
+  b.tube(iron,[-14.171,.962,-14.761],.491,.155,undefined,16)
+  b.tube(orange,[-14.171,.783,-14.761],.517,.072,undefined,16)
   b.box(iron,[-10.26,.163,0],[1.56,.419,27.981])
   b.box(frost,[-10.42,.421,0],[1.24,.146,27.933])
   b.box(iron,[-5.31,.174,-14.289],[9.33,.364,1.27])

@@ -2,6 +2,7 @@ import * as T from 'three'
 import type { Stage } from './render.ts'
 import type { Model } from './assets.ts'
 import { capacity } from './shared.ts'
+import { castMoving } from './sun.ts'
 import type { Player } from './player.ts'
 import { bell, ramp } from './math.ts'
 
@@ -69,6 +70,7 @@ export class Weapon {
     const material=stage.surface('gun')
     for(const [name,geo] of Object.entries(asset.parts)){
       const piece=new T.Mesh(geo,name==='optic'?stage.surface('optic'):material)
+      if(name!=='optic')castMoving(piece)
       piece.name=name
       this.parts[name]=piece
       this.root.add(piece)

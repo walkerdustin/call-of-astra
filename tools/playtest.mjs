@@ -219,10 +219,15 @@ console.log(result)
 await inChrome(async page=>{
   await page.locator('#quick').click()
   for(let i=0;i<8;i++){
-    await page.waitForFunction(()=>!!document.pointerLockElement)
+    await page.waitForFunction(()=>!!document.pointerLockElement,undefined,{timeout:3000})
     await page.evaluate(()=>document.exitPointerLock())
-    await page.waitForFunction(()=>game.menu.view==='pause'&&game.sound.context.state==='suspended')
+    await page.waitForFunction(()=>game.menu.view==='pause'&&game.sound.context.state==='suspended',undefined,{timeout:3000})
     if(i<7)await page.keyboard.press('Enter')
   }
-  console.log('Eight immediate mouse-release cycles paused correctly')
+  // Give any late Web Audio acknowledgments time to arrive.
+  await after(page,240)
+  assert.deepEqual(await page.evaluate(()=>[game.menu.view,game.sound.context.state]),['pause','suspended'])
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(()=>!!document.pointerLockElement&&game.sound.context.state==='running',undefined,{timeout:3000})
+  console.log('Eight immediate mouse-release cycles and the final audio resume passed')
 },{width:1280,height:720})

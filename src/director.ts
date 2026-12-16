@@ -69,6 +69,7 @@ export class Director {
   poster(t:number,mx=0,my=0){
     const s=this.stage,c=s.camera,l=s.post.look,d=this.star
     this.resetLook()
+    s.telemetry.refresh(t)
     s.hands.visible=false
     const a=2.919+Math.sin(.231*t)*.078+mx*.057
     const angle=Math.sin(t*.711+.523)
@@ -199,6 +200,7 @@ export class Director {
   }
   private trigger(t:number,u:number,clock:number){
     const s=this.stage,c=s.camera,l=s.post.look,d=this.star,p=this.player
+    s.telemetry.refresh(clock)
     const phase=ramp(cuts[3],shoot,t)
     const elapsed=Math.max(0,clock-shoot)
     const recoil=t>=shoot?Math.sin(31*elapsed)*Math.exp(-15.27*elapsed):0

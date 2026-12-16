@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { Model } from './assets.ts'
 import type { Stage } from './render.ts'
+import { castMoving } from './sun.ts'
 
 function pivot(parent:T.Object3D,center:T.Vector3,mesh:T.Mesh){
   const node=new T.Group()
@@ -46,6 +47,7 @@ export class Vesper {
       const normal=new T.Vector3(0,1,0).applyEuler(new T.Euler(.213,0,sign*.138,'ZXY'))
       this.wings.push({wing,fan,normal,sign})
     }
+    castMoving(this.root)
     stage.world.add(this.root)
   }
   animate(t:number, power=1, open=1, fold=0, flash=0, bank=0){

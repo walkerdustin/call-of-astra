@@ -1,9 +1,11 @@
 uniform sampler2D patina;
 uniform sampler2D aggregate;
 uniform sampler2D markings;
+uniform sampler2D telemetry;
 uniform sampler2D mirror;
 uniform samplerCube probe;
 uniform highp sampler2DShadow lightDepth;
+uniform highp sampler2DShadow movingDepth;
 uniform mat4 mirrorVP;
 uniform vec3 sunlight;
 uniform vec3 cameraRight;
@@ -29,6 +31,7 @@ varying vec4 vBase;
 varying vec4 vFinish;
 varying vec4 vLight;
 varying vec3 vShadow;
+varying vec3 vMoving;
 
 const vec3 warmth = vec3(3.55,2.94,2.16);
 const float PI = 3.14159265;
@@ -53,6 +56,22 @@ vec3 perturb(vec3 p,vec3 n,float h){
   float area=dot(dx,a);
   vec3 g=sign(area)*(dFdx(h)*a+dFdy(h)*b);
   return normalize(max(abs(area),1e-10)*n-g);
+}
+float selfShadow(vec3 n){
+  if(pass==2.||any(greaterThan(abs(vMoving-.5),vec3(.497))))return 1.;
+  float slope=1.-abs(dot(n,sunlight));
+  #ifdef FIRST_PERSON
+    vec2 h=vec2(.34,1.04)/1024.;
+    float bias=.00041+.00158*slope;
+  #else
+    vec2 h=vec2(.47,1.36)/2048.;
+    float bias=.00029+.00107*slope;
+  #endif
+  vec3 p=vMoving-vec3(0.,0.,bias);
+  vec3 a=vec3(h,0.),b=vec3(h.y,-h.x,0.);
+  float sun=texture(movingDepth,p+a)+texture(movingDepth,p-a);
+  sun+=texture(movingDepth,p+b)+texture(movingDepth,p-b);
+  return .25*sun;
 }
 vec3 specular(vec3 n,vec3 V,vec3 L,vec3 F0,float rough){
   vec3 H=normalize(V+L);
@@ -81,6 +100,12 @@ void main(){
     if(length(vLocal.xy-vec2(lid*.13,0.))>.154)discard;
   #endif
   float kind=floor(vFinish.y+.5);
+  if(kind==18.){
+    vec3 screen=texture2D(telemetry,vUV).rgb;
+    float scan=sin(vUV.y*398.+time*14.);
+    gl_FragColor=vec4(screen*screen*(1.71+scan*.058),1.);
+    return;
+  }
   bool decal=kind==6.||kind==15.;
   bool floorMat=kind==2.;
   bool stone=kind==1.||floorMat;
@@ -208,15 +233,14 @@ void main(){
     vec3 bounce=vec3(.48,.575,.689)*(.59+.45*max(dot(N,cameraUp),0.));
     bounce+=vec3(.258,.197,.133)*max(-dot(N,cameraUp),0.);
     bounce*=.76+.24*backlight;
-    float sunMask=backlight*(.28+fill.x*.72);
+    float sunMask=backlight*mix(.094,1.,selfShadow(N));
     float ambOcclusion=pow(cavity,1.64);
   #else
-    float sunMask=shadow(vShadow,mix(.000135,.000755,1.-abs(dot(N,sunlight))));
+    float sunMask=shadow(vShadow,mix(.000135,.000755,1.-abs(dot(N,sunlight))))*selfShadow(N);
     float ambOcclusion=pow(cavity,1.19);
     #ifdef POD
       vec3 bounce=vec3(.43,.52,.62)*(.81+.23*N.y);
       bounce*=cavity;
-      sunMask*=.25+.75*vLight.r;
     #else
       vec3 bounce=vLight.rgb;
     #endif
@@ -248,9 +272,6 @@ void main(){
     float localShade=1.;
     for(int j=0;j<6;j++){
       vec3 rel=pods[j]-vWorld;
-      vec2 penumbra=rel.xz-sunlight.xz*(rel.y/sunlight.y);
-      float sdf=length(penumbra*vec2(.76,1.52));
-      sunMask*=mix(.18,1.,smoothstep(.24,.718,sdf));
       localShade-=.39*exp(-dot(rel.xz,rel.xz)*.76-max(0.,rel.y)*.52);
     }
     bounce*=max(.41,localShade);

@@ -59,7 +59,8 @@ export class Post {
   private blur=fx(glow,{source:{value:null},radius:{value:new T.Vector2()},threshold:{value:0}})
   private inv=new T.Matrix4()
   private pixel=new T.Vector2()
-  constructor(shared:Record<string,T.IUniform>){
+  constructor(shared:Record<string,T.IUniform>,samples:number){
+    this.main.samples=samples
     this.main.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType)
     const uniforms={...shared,...this.look,depth:{value:this.main.depthTexture},source:{value:this.main.texture},soft:{value:this.defocus.texture},
       shafts:{value:this.fog.texture},contact:{value:this.ao.texture},pixel:{value:this.pixel},inverseVP:{value:this.inv},inverseFov:{value:this.inverseFov},
@@ -67,6 +68,7 @@ export class Post {
     this.volume=fx(shafts,uniforms)
     this.occlusion=fx(contact,uniforms)
     this.composite=fx(composite,uniforms)
+    if(samples>1)this.composite.defines.MULTISAMPLED=1
     const geo=new T.BufferGeometry()
     geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3))
     this.quad=new T.Mesh(geo,this.composite)

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { random, ramp } from './math.ts'
+import { castMoving } from './sun.ts'
 import type { Model } from './assets.ts'
 import type { Stage } from './render.ts'
 import type { Billboards } from './billboards.ts'
@@ -45,6 +46,7 @@ class Rotor {
     this.fan.add(blades)
     this.root.add(caseMesh,this.fan)
     this.root.visible=false
+    castMoving(this.root)
     stage.world.add(this.root)
   }
   release(pod:Vesper,time:number,rng:()=>number){
