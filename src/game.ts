@@ -44,7 +44,8 @@ export class Game {
     this.stage=stage
     this.player=player
     this.sound=sound
-    this.fx=new Effects(stage,room)
+    this.fx=new Effects(stage,room,vesper)
+    this.fx.wreckage.touch=at=>this.sound.tumble(at)
     this.weapon=new Weapon(stage,kestrel)
     this.drill=new Drill(stage,room,vesper,(event,p)=>sound.cue(event,this.drill.wave,p))
     this.director=new Director(stage,this.fx,player,this.weapon,this.drill)

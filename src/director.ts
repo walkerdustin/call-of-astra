@@ -153,7 +153,7 @@ export class Director {
     if(fresh){
       for(const side of [-1,1]){
         const source=new T.Vector3(key.x+side*.664,key.y+.062,key.z-.011)
-        this.fx.ricochet(cuts[1]+.392,source,new T.Vector3(side,.268,.08),1.427)
+        this.fx.ricochet(cuts[1]+.392,source,new T.Vector3(side,.047,.08),1.127,true)
       }
     }
     d.root.position.copy(key)
@@ -227,7 +227,9 @@ export class Director {
     }else if(!this.shot){
       this.shot=true
       this.fx.pulse(shoot,this.gun.tip,0,burst)
-      this.fx.explode(shoot,burst,1.309)
+      d.root.position.copy(burst)
+      d.root.rotation.set(.1,0,-.153)
+      this.fx.explode(shoot,d,1.309)
     }
     for(let i=0;i<3;i++){
       const actor=this.drill.targets[i],pod=actor.pod

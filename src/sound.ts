@@ -170,6 +170,12 @@ export class Sound {
     const gain={up:.201,down:.163,swap:.258,empty:.326,seal:.388,ready:.267,inspect:.187}
     this.play(event,gain[event],event==='empty'?-.235:.094,randomRate(.039))
   }
+  tumble(at:Vector3){
+    const {d,pan}=position(this.player,at)
+    const level=clamp(2/(d+2),.081,.41)
+    this.play('chip2',level*.7,pan,.537*randomRate(.26))
+    this.play('seal',level*.31,pan,.759*randomRate(.184),.143)
+  }
   shot(hit:Contact,chain:number){
     this.lastFire=(this.lastFire+1+Math.floor(Math.random()*3))%4
     this.play(('pulse'+this.lastFire) as Clip,.861,.035,randomRate(.032))

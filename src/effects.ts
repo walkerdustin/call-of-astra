@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { Billboards } from './billboards.ts'
+import { Wreckage } from './wreckage.ts'
 import type { Stage } from './render.ts'
 import type { Contact } from './drill.ts'
 import type { Vesper } from './vesper.ts'
@@ -14,23 +15,43 @@ type Flake={p:T.Vector3,v:T.Vector3,start:number,life:number,size:number,index:n
 type Blast={p:T.Vector3,t:number,size:number}
 type Trace={start:T.Vector3,end:T.Vector3,t:number,ads:number}
 
-function debris(){
+function debris(s:Stage){
   const m=new T.ShaderMaterial({
+    uniforms:s.shared,
     vertexShader:`
-    varying float shade;
     varying vec3 pigment;
+    uniform vec3 sunlight;
+    uniform vec3 eye;
     void main(){
+      vec4 world=instanceMatrix*vec4(position,1.);
       vec3 n=normalize(mat3(instanceMatrix)*normal);
-      pigment=instanceColor;
-      shade=.18+max(0.,dot(n,normalize(vec3(-.84,.93,-.62))))*2.+abs(n.y)*.14;
-      gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.);
+      vec3 view=normalize(eye-world.xyz);
+      vec3 H=normalize(view+sunlight);
+      vec3 edge=vec3(.69,.66,.59)*(1.-abs(normal.z));
+      float fresnel=pow(1.-clamp(dot(n,view),0.,1.),4.);
+      float shine=pow(max(0.,dot(H,n)),15.);
+      vec3 base=mix(instanceColor,edge,.49*(1.-abs(normal.z)));
+      pigment=base*(vec3(.21,.291,.36)+vec3(2.42,2.1,1.82)*max(0.,dot(n,sunlight)));
+      pigment+=vec3(.59,.79,1.)*(.018+fresnel*.339+shine*1.911);
+      gl_Position=projectionMatrix*viewMatrix*world;
     }`,
-    fragmentShader:`varying vec3 pigment;varying float shade;
-    void main(){gl_FragColor=vec4(pigment*shade,1.);}`
+    fragmentShader:`varying vec3 pigment;
+    void main(){gl_FragColor=vec4(pigment,1.);}`
   })
-  const g=new T.IcosahedronGeometry(.63,0)
+  // Thin torn laminate, with a folded corner to catch the back light.
+  const contour=new T.Shape()
+  contour.moveTo(-.61,.326)
+  for(const [x,y] of [[-.36,-.411],[.007,-.514],[.482,-.19],[.449,.102],[.611,.304],[.032,.511],[-.27,.316]])contour.lineTo(x,y)
+  contour.closePath()
+  const g=new T.ExtrudeGeometry(contour,{depth:.116,bevelSegments:1,bevelSize:.036,bevelThickness:.045})
+  const p=g.attributes.position
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i)
+    p.setZ(i,p.getZ(i)+.62*Math.max(0,x-.171)-.074)
+  }
+  g.computeVertexNormals()
   const chips=new T.InstancedMesh(g,m,maxChips)
-  const colors=[0xd4cfc1,0x353942,0xd64613,0x22262b,0x7a8291]
+  const colors=[0xd4cfc1,0x353942,0xc3360c,0x22262b,0x75797c,0x15191e]
   for(let i=0;i<maxChips;i++)chips.setColorAt(i,new T.Color(colors[i%colors.length]))
   chips.count=0;chips.frustumCulled=false
   chips.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -113,17 +134,20 @@ function snow(stage:Stage){
 
 export class Effects {
   batch:Billboards
+  wreckage:Wreckage
   private stage:Stage
   private marks:T.InstancedMesh
-  private chips=debris()
+  private chips:ReturnType<typeof debris>
   private markIndex=0
   private rng=random(12)
   private bits:Flake[]=[]
   private blasts:Blast[]=[]
   private traces:Trace[]=[]
   private lamps:{p:T.Vector3,c:T.Color,w:number,a:number}[]
-  constructor(s:Stage,room:Model) {
+  constructor(s:Stage,room:Model,drone:Model) {
     this.stage=s
+    this.wreckage=new Wreckage(s,drone)
+    this.chips=debris(s)
     this.batch=new Billboards(s)
     this.marks=impacts(s)
     s.world.add(this.marks,this.chips)
@@ -132,6 +156,7 @@ export class Effects {
   }
   reset(){
     this.rng=random(12)
+    this.wreckage.reset()
     this.bits.length=this.blasts.length=this.traces.length=0
     this.chips.count=this.marks.count=this.markIndex=0
     this.batch.begin();this.batch.finish()
@@ -155,7 +180,7 @@ export class Effects {
     this.pulse(t,tip,ads,hit.point)
     const eye=this.stage.camera.position
     if(hit.drone){
-      if(hit.killed)this.explode(t,hit.drone.position,hit.core?1.12:.929)
+      if(hit.killed)this.explode(t,hit.drone.pod,hit.core?1.12:.929)
       else this.ricochet(t,hit.point,hit.normal,.67)
     }else if(hit.point.distanceTo(eye)<39){
       this.ricochet(t,hit.point,hit.normal,.33)
@@ -173,11 +198,11 @@ export class Effects {
   private seed(p:T.Vector3,vel:T.Vector3,t:number,life:number,size:number,kind:Flake['kind']){
     this.bits.push({p:p.clone(),v:vel.clone(),start:t,life,size,index:this.rng()*100,kind})
   }
-  ricochet(t:number,p:T.Vector3,n:T.Vector3,size=1){
-    this.blasts.push({p:p.clone().addScaledVector(n,.043),t,size:size*.318})
+  ricochet(t:number,p:T.Vector3,n:T.Vector3,size=1,spray=false){
+    this.blasts.push({p:p.clone().addScaledVector(n,.043),t,size:size*(spray?.151:.318)})
     for(let i=0;i<Math.round(36*size);i++){
-      this.direction(v).addScaledVector(n,1.16).multiplyScalar((2+this.rng()*5.156)*Math.sqrt(size))
-      this.seed(p,v,t,.116+this.rng()*.323,.013+this.rng()*.017,'spark')
+      this.direction(v).addScaledVector(n,1.16).multiplyScalar((2+this.rng()*5.156)*Math.sqrt(size)*(spray?.671:1))
+      this.seed(p,v,t,.116+this.rng()*.323,(.013+this.rng()*.017)*(spray?.417:1),'spark')
     }
     for(let i=0;i<3;i++){
       this.direction(v).add(n).multiplyScalar(.717)
@@ -188,7 +213,9 @@ export class Effects {
     const y=this.rng()*2-1,a=this.rng()*6.283185,k=Math.sqrt(1-y*y)
     return out.set(Math.cos(a)*k,y,Math.sin(a)*k)
   }
-  explode(t:number,p:T.Vector3,size=1){
+  explode(t:number,pod:Vesper,size=1){
+    const p=pod.root.position
+    this.wreckage.release(pod,t)
     const r=this.rng
     this.blasts.push({p:p.clone(),t,size})
     for(let i=0;i<121;i++){
@@ -206,7 +233,7 @@ export class Effects {
       this.direction(v).multiplyScalar((.76+r()*1.99)*size)
       v.y+=i%2?.387:.826
       w.copy(p).addScaledVector(v,.096)
-      this.seed(w,v,t,.346+r()*1.097,(.992+r()*1.32)*size,'plume')
+      this.seed(w,v,t,.346+r()*.933,(.881+r()*1.131)*size,'plume')
       this.seed(w,v,t+r()*.031,.115+r()*.267,(.373+r()*.847)*size,'fire')
     }
   }
@@ -246,8 +273,9 @@ export class Effects {
     if(hero)this.batch.add(v,4.087,.049,1,1.786,.242,.029,a*.449)
   }
 
-finish(t:number){
+  finish(t:number){
     const bill=this.batch
+    this.wreckage.draw(t,bill)
     let count=0,last=0
     for(const bit of this.bits){
       const seconds=t-bit.start
@@ -262,11 +290,12 @@ finish(t:number){
         v.copy(p).addScaledVector(velocity,seconds*(1.-phase*.347))
         v.y+=.571*seconds*seconds
         const w=size*(.35+phase*1.418)
-        if(fire)bill.add(v,w,w,4,5.63,1.165*(1.-phase),.087,fade,index+phase*.645)
+        if(fire)bill.add(v,w,w,4,5.68,1.468*(1.-phase),.122,fade,index+phase*.645)
         else {
           const heat=1-ramp(.07,.28,phase)
-          bill.add(v,w,w,3,.093+heat*.773,.106+heat*.283,.128+heat*.084,
-            fade*ramp(0,.162,phase)*.73,index+phase*.794)
+          const lit=1-ramp(.0,.404,phase)
+          bill.add(v,w,w,3,.056+heat*.843+lit*.216,.073+heat*.362+lit*.051,.089+heat*.087,
+            fade*ramp(0,.132,phase)*.609,index+phase*.794)
         }
         continue
       }
@@ -287,7 +316,7 @@ finish(t:number){
         const spin=(seconds*3.79+index)*5.525
         dummy.rotation.set(spin,spin*.263,spin*.725)
         const s=size*(1-ramp(.79,1,phase))
-        dummy.scale.set(s,s*(.291+.157*Math.sin(index)),s*.673)
+        dummy.scale.set(s,s*(.617+.287*Math.sin(index)),s*.688)
         dummy.updateMatrix()
         this.chips.setMatrixAt(count++,dummy.matrix)
         if(phase<.26&&index>51)bill.add(v,s*2.9,s*2.9,0,1.29,.21,.028,1-phase/.26)
