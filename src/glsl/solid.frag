@@ -305,7 +305,7 @@ void main(){
     #ifdef POD
       if(A.r>A.b*1.3)power*=charge;
     #endif
-    color=mix(color,base*(power+.21),light?1.:.87);
+    color=mix(color,base*(power+.065),light?1.:.87);
   }
   #ifndef FIRST_PERSON
     float mist=1.-exp(-.0052*dist);

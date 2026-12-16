@@ -138,14 +138,22 @@ export class Effects {
     for(const c of this.stage.shared.impulseColor.value)c.setScalar(0)
     for(const p of this.stage.shared.pods.value)p.setScalar(100)
   }
-  shot(t:number,tip:T.Vector3,ads:number,hit:Contact){
+  pulse(t:number,tip:T.Vector3,ads:number,end:T.Vector3){
     const s=this.stage,eye=s.camera.position
     // Convert the viewmodel position to the scene frustum, preserving its screen projection.
     const tipView=tip.clone().sub(eye).applyQuaternion(s.camera.quaternion.clone().invert())
     const ratio=Math.tan(s.camera.fov*Math.PI/360)/Math.tan(s.nearCamera.fov*Math.PI/360)
     tipView.x*=ratio;tipView.y*=ratio
     const start=tipView.applyQuaternion(s.camera.quaternion).add(eye)
-    this.traces.push({start,end:hit.point.clone(),t,ads})
+    this.traces.push({start,end:end.clone(),t,ads})
+    for(let i=0;i<2;i++){
+      const vv=w.set(this.rng()*.2,.494+this.rng()*.6,-.31).applyQuaternion(s.camera.quaternion)
+      this.seed(start,vv,t,.183+this.rng()*.11,.12+this.rng()*.114,'plume')
+    }
+  }
+  shot(t:number,tip:T.Vector3,ads:number,hit:Contact){
+    this.pulse(t,tip,ads,hit.point)
+    const eye=this.stage.camera.position
     if(hit.drone){
       if(hit.killed)this.explode(t,hit.drone.position,hit.core?1.12:.929)
       else this.ricochet(t,hit.point,hit.normal,.67)
@@ -160,10 +168,6 @@ export class Effects {
       this.markIndex=(this.markIndex+1)%maxMarks
       this.marks.count=Math.min(this.marks.count+1,maxMarks)
       this.marks.instanceMatrix.needsUpdate=true
-    }
-    for(let i=0;i<2;i++){
-      const vv=w.set(this.rng()*.2,.494+this.rng()*.6,-.31).applyQuaternion(s.camera.quaternion)
-      this.seed(start,vv,t,.183+this.rng()*.11,.12+this.rng()*.114,'plume')
     }
   }
   private seed(p:T.Vector3,vel:T.Vector3,t:number,life:number,size:number,kind:Flake['kind']){

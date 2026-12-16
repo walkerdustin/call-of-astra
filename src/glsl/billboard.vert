@@ -21,5 +21,6 @@ void main(){
   vec2 u=d*size.x*V.x+vec2(-d.y,d.x)*size.y*V.y;
   p.xy+=u;
   vUV=V*2.; tint=ink;
+  if(shape==2.)tint.a*=smoothstep(.341,1.411,-p.z);
   gl_Position=projectionMatrix*p;
 }

@@ -1,5 +1,6 @@
 varying vec2 vUv;
 uniform sampler2D source;
+uniform sampler2D soft;
 uniform sampler2D depth;
 uniform sampler2D bloom1;
 uniform sampler2D bloom2;
@@ -22,8 +23,9 @@ uniform float flash;
 uniform float scatter;
 uniform float optic;
 uniform float clarity;
-uniform float inside;
 uniform float shock;
+uniform float rush;
+uniform float cinema;
 float sat(float v){return clamp(v,0.,1.);}
 float lum(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
 float noise(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
@@ -51,25 +53,39 @@ void main(){
   vec2 p=vUv;
   vec2 cs=p*2.-1.;
   float r2=dot(cs,cs);
+  vec2 rel=cs*vec2(pixel.y/pixel.x,1.);
+  float ring=length(rel)-shock*2.7;
+  if(shock>0.)p+=cs*exp(-ring*ring*42.)*.062*(1.-shock);
   float z=texture2D(depth,p).x;
   bool rig=z<.46;
   float dist=.04/(1.-z*(1.-.04/160.));
   float dof=aperture*min(1.,abs(dist-focus)/max(.02,dist));
   float lensBlur=rig?optic*smoothstep(.051,.33,r2)*1.01:0.;
-  float radius=max(blur,max(rig?0.:dof,lensBlur));
+  float radius=max(blur,max(rig?0.:dof,lensBlur))*.000926/pixel.y;
   vec3 c;
   if(radius>.64) {
-    vec2 scale=pixel*radius;vec2 dir=vec2(.62,.78);
-    c=tap(p);
-    for(int i=0;i<14;i++){
+    // Pre-filter wide circles of confusion before gathering the aperture.
+    vec2 scale=pixel*radius;
+    float jitter=noise(gl_FragCoord.xy)*.353;
+    vec2 dir=vec2(cos(jitter),sin(jitter));
+    bool wide=(radius>4.1 && (aperture>0. || blur>0.));
+    c=wide?textureLod(soft,p,0.).rgb:tap(p);
+    for(int i=0;i<24;i++){
       dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
-      c+=tap(p+dir*scale*sqrt((float(i)+1.)*.0714286));
+      vec2 uv=p+dir*scale*sqrt((float(i)+1.)/24.);
+      c+=wide?textureLod(soft,uv,0.).rgb:textureLod(source,uv,0.).rgb;
     }
-    c/=15.;
+    c/=25.;
   } else c=edgeAA(p,tap(p));
+  if(rush>.001){
+    vec3 streak=vec3(0.);
+    for(int i=0;i<7;i++)streak+=textureLod(source,p+cs*(float(i)-3.)*rush*.011,0.).rgb;
+    c=mix(c,streak/7.,smoothstep(.0,.76,r2)*.86);
+  }
   vec2 shift=cs*pixel*(chroma+.34*r2);
-  c.r+=.57*(tap(p+shift).r-tap(p).r);
-  c.b+=.57*(tap(p-shift).b-tap(p).b);
+  float aberration=.57*(1.-smoothstep(.76,3.8,radius));
+  c.r+=aberration*(tap(p+shift).r-tap(p).r);
+  c.b+=aberration*(tap(p-shift).b-tap(p).b);
   vec2 stepAO=pixel*1.52;
   float ao=texture2D(contact,p).r*.36;
   ao+=.16*(texture2D(contact,p+stepAO).r+texture2D(contact,p-stepAO).r+
@@ -84,14 +100,15 @@ void main(){
   }
   float vig=1.-smoothstep(.159,1.86,r2)*vignette;
   c=film(c*brightness*vig);
+  c=mix(c,pow(max(vec3(.00001),c),vec3(1.165,1.103,1.072)),cinema);
   c=mix(vec3(lum(c)),c,1.086);
   c+=vec3(-.004,.003,.011)*(1.-c)*exp(-c*4.4);
   c=pow(max(c,vec3(.0003)),vec3(.46));
   c=max(vec3(.0),(c-.417)*1.047+.417);
   c+=vec3(1.,.142,.022)*smoothstep(.24,1.46,r2)*hit;
   c+=vec3(.945,.855,.711)*flash;
-  c+=(noise(gl_FragCoord.xy+fract(time)*452.43)-.5)*.021;
+  c+=(noise(gl_FragCoord.xy+fract(time)*452.43)-.5)*(.021+cinema*.024);
   c=mix(c,vec3(.029,.039,.043),fade);
-  if(abs(p.y-.5)>.5-bars)c=vec3(.004);
+  if(abs(vUv.y-.5)>.5-bars)c=vec3(.004);
   gl_FragColor=vec4(c,1.);
 }

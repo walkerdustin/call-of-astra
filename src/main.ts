@@ -5,6 +5,7 @@ import { Player } from './player.ts'
 import { Effects } from './effects.ts'
 import { Drill } from './drill.ts'
 import { idle } from './input.ts'
+import { Director } from './director.ts'
 const [tex,room,gun,bot]=await Promise.all([textures(),model('hangar'),model('kestrel'),model('vesper')])
 const stage=new Stage(document.querySelector('canvas')!,tex,room)
 stage.bakeLighting()
@@ -30,4 +31,6 @@ function advance(dt=.016,input=idle()){
 }
 advance()
 window.addEventListener('resize',()=>{stage.resize();stage.draw(t)})
-Object.assign(window,{stage,weapon,drill,player,fx,advance,idle})
+const director=new Director(stage,fx,player,weapon,drill)
+const movie=(t:number)=>{stage.draw(director.frame(t))}
+Object.assign(window,{stage,weapon,drill,player,fx,advance,idle,director,movie})

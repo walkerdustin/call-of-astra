@@ -42,11 +42,13 @@ export class Post {
   main=hdr()
   fog=hdr(false)
   ao=hdr(false)
+  defocus=hdr(false)
   glows=[hdr(false),hdr(false),hdr(false)]
   look={
     brightness:{value:.856},chroma:{value:.11},vignette:{value:.262},hit:{value:0},
     fade:{value:0},focus:{value:1},aperture:{value:0},blur:{value:0},bars:{value:0},
-    flash:{value:0},scatter:{value:.65},clarity:{value:.124},aoLevel:{value:1}
+    flash:{value:0},scatter:{value:.65},clarity:{value:.124},aoLevel:{value:1},
+    shock:{value:0},rush:{value:0},cinema:{value:0}
   }
   private lens=new T.OrthographicCamera(-1,1,1,-1,0,1)
   private quad:T.Mesh<T.BufferGeometry,T.ShaderMaterial>
@@ -59,7 +61,7 @@ export class Post {
   private pixel=new T.Vector2()
   constructor(shared:Record<string,T.IUniform>){
     this.main.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType)
-    const uniforms={...shared,...this.look,depth:{value:this.main.depthTexture},source:{value:this.main.texture},
+    const uniforms={...shared,...this.look,depth:{value:this.main.depthTexture},source:{value:this.main.texture},soft:{value:this.defocus.texture},
       shafts:{value:this.fog.texture},contact:{value:this.ao.texture},pixel:{value:this.pixel},inverseVP:{value:this.inv},inverseFov:{value:this.inverseFov},
       bloom1:{value:this.glows[0].texture},bloom2:{value:this.glows[1].texture},bloom3:{value:this.glows[2].texture}}
     this.volume=fx(shafts,uniforms)
@@ -76,6 +78,7 @@ export class Post {
     this.main.setSize(w,h)
     this.fog.setSize(Math.ceil(w/3),Math.ceil(h/3))
     this.ao.setSize(Math.ceil(w/2),Math.ceil(h/2))
+    this.defocus.setSize(Math.ceil(w/3),Math.ceil(h/3))
     this.glows.forEach((g,i)=>g.setSize(Math.ceil(w/(2<<i)),Math.ceil(h/(2<<i))))
   }
 
@@ -90,6 +93,12 @@ export class Post {
     }
     pass(this.volume,this.fog)
     pass(this.occlusion,this.ao)
+    if(this.look.aperture.value>0||this.look.blur.value>0){
+      this.blur.uniforms.source.value=this.main.texture
+      this.blur.uniforms.radius.value.set(1.335/this.main.width,1.335/this.main.height)
+      this.blur.uniforms.threshold.value=0
+      pass(this.blur,this.defocus)
+    }
     let src=this.main
     for(const target of this.glows){
       this.blur.uniforms.source.value=src.texture
