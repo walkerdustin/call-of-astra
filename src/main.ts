@@ -6,43 +6,60 @@ import { el } from './menu.ts'
 import { Sound } from './sound.ts'
 import { Player } from './player.ts'
 
-function failed(reason:unknown){
-  el('loader').hidden=false
-  el('status').textContent=reason instanceof Error?reason.message:'Flight deck unavailable. Reload in desktop Chrome.'
-  el('retry').hidden=false
-  el('retry').onclick=()=>location.reload()
+function failed(reason: unknown) {
+  el('loader').hidden = false
+  el('status').textContent =
+    reason instanceof Error ? reason.message : 'Flight deck unavailable. Reload in desktop Chrome.'
+  el('retry').hidden = false
+  el('retry').onclick = () => location.reload()
   console.error(reason)
 }
 
-async function boot(){
-  const view=el('view') as HTMLCanvasElement
-  const bar=el('progress')
-  const status=el('status')
-  let completed=2
-  const add=(n:number)=>{completed+=n;bar.style.width=Math.round(completed)+'%'}
-  view.addEventListener('webglcontextlost',()=>failed(Error('The graphics context was lost. Reload to reconnect the flight deck.')))
-  const art=textures().then(v=>{add(18);return v})
-  const kestrel=model('kestrel').then(v=>{add(11);return v})
-  const vesper=model('vesper').then(v=>{add(8);return v})
-  const fonts=Promise.all(['700 64px Teko','600 20px Barlow','500 14px Plex'].map(s=>document.fonts.load(s)))
-  const room=await model('hangar')
+async function boot() {
+  const view = el('view') as HTMLCanvasElement
+  const bar = el('progress')
+  const status = el('status')
+  let completed = 2
+  const add = (n: number) => {
+    completed += n
+    bar.style.width = Math.round(completed) + '%'
+  }
+  view.addEventListener('webglcontextlost', () =>
+    failed(Error('The graphics context was lost. Reload to reconnect the flight deck.')),
+  )
+  const art = textures().then(v => {
+    add(18)
+    return v
+  })
+  const kestrel = model('kestrel').then(v => {
+    add(11)
+    return v
+  })
+  const vesper = model('vesper').then(v => {
+    add(8)
+    return v
+  })
+  const fonts = Promise.all(
+    ['700 64px Teko', '600 20px Barlow', '500 14px Plex'].map(s => document.fonts.load(s)),
+  )
+  const room = await model('hangar')
   add(21)
-  const player=new Player(room.meta.blocks)
-  const sound=new Sound(player)
-  const decoding=sound.load(()=>add(22/Sound.count))
-  const [images,weapon,drone]=await Promise.all([art,kestrel,vesper,fonts])
-  status.textContent='Lighting flight deck'
-  const stage=new Stage(view,images,room)
+  const player = new Player(room.meta.blocks)
+  const sound = new Sound(player)
+  const decoding = sound.load(() => add(22 / Sound.count))
+  const [images, weapon, drone] = await Promise.all([art, kestrel, vesper, fonts])
+  status.textContent = 'Lighting flight deck'
+  const stage = new Stage(view, images, room)
   stage.bakeLighting()
   add(9)
-  const game=new Game(stage,room,weapon,drone,player,sound)
+  const game = new Game(stage, room, weapon, drone, player, sound)
   await decoding
-  status.textContent='Calibrating range'
+  status.textContent = 'Calibrating range'
   add(9)
-  const manual=import.meta.env.DEV&&new URLSearchParams(location.search).has('capture')
+  const manual = import.meta.env.DEV && new URLSearchParams(location.search).has('capture')
   await game.prepare(manual)
-  if(import.meta.env.DEV&&(manual||new URLSearchParams(location.search).has('qa'))){
-    Object.assign(window,{game})
+  if (import.meta.env.DEV && (manual || new URLSearchParams(location.search).has('qa'))) {
+    Object.assign(window, { game })
   }
 }
 

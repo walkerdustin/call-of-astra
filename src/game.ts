@@ -12,317 +12,350 @@ import { introSeconds } from './shared.ts'
 import { Sound } from './sound.ts'
 import { Weapon } from './weapon.ts'
 
-type Mode='home'|'intro'|'play'|'report'
-const holdKeys=new Set(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowRight','ArrowLeft','KeyC','ShiftLeft','ShiftRight','ControlLeft'])
-const movementKeys=new Set([...holdKeys,'Space','KeyR','KeyV'])
-const nextFrame=()=>new Promise<number>(resolve=>requestAnimationFrame(resolve))
+type Mode = 'home' | 'intro' | 'play' | 'report'
+const holdKeys = new Set([
+  'KeyW',
+  'KeyS',
+  'KeyA',
+  'KeyD',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowRight',
+  'ArrowLeft',
+  'KeyC',
+  'ShiftLeft',
+  'ShiftRight',
+  'ControlLeft',
+])
+const movementKeys = new Set([...holdKeys, 'Space', 'KeyR', 'KeyV'])
+const nextFrame = () => new Promise<number>(resolve => requestAnimationFrame(resolve))
 
 export class Game {
-  stage:Stage
-  sound:Sound
-  player:Player
-  drill:Drill
-  weapon:Weapon
-  fx:Effects
-  director:Director
-  menu:Menu
-  hud:HUD
-  input=new Input()
-  mode:Mode='home'
-  time=0
-  cinematic=0
-  private finished=0
-  private previous=0
-  private lastMenuFrame=0
-  private lastPause=0
-  private pendingSize=false
-  private hasLock=false
-  private free=false
-  private captureTicket=0
-  private equip=0
-  private motion={x:0,y:0,dx:0,dy:0}
-  private panel=el('hud') as HTMLCanvasElement
-  constructor(stage:Stage,room:Model,kestrel:Model,vesper:Model,player:Player,sound:Sound){
-    this.stage=stage
-    this.player=player
-    this.sound=sound
-    this.fx=new Effects(stage,room,vesper)
-    this.fx.wreckage.touch=at=>this.sound.tumble(at)
-    this.weapon=new Weapon(stage,kestrel)
-    this.drill=new Drill(stage,room,vesper,(event,p)=>sound.cue(event,this.drill.wave,p))
-    this.director=new Director(stage,this.fx,player,this.weapon,this.drill)
-    this.player.event=event=>sound.move(event)
-    this.hud=new HUD(this.panel,room.meta.blocks)
-    this.menu=new Menu(id=>{
-      if(!id||id==='scale'||id==='reflection')this.pendingSize=true
+  stage: Stage
+  sound: Sound
+  player: Player
+  drill: Drill
+  weapon: Weapon
+  fx: Effects
+  director: Director
+  menu: Menu
+  hud: HUD
+  input = new Input()
+  mode: Mode = 'home'
+  time = 0
+  cinematic = 0
+  private finished = 0
+  private previous = 0
+  private lastMenuFrame = 0
+  private lastPause = 0
+  private pendingSize = false
+  private hasLock = false
+  private free = false
+  private captureTicket = 0
+  private equip = 0
+  private motion = { x: 0, y: 0, dx: 0, dy: 0 }
+  private panel = el('hud') as HTMLCanvasElement
+  constructor(stage: Stage, room: Model, kestrel: Model, vesper: Model, player: Player, sound: Sound) {
+    this.stage = stage
+    this.player = player
+    this.sound = sound
+    this.fx = new Effects(stage, room, vesper)
+    this.fx.wreckage.touch = at => this.sound.tumble(at)
+    this.weapon = new Weapon(stage, kestrel)
+    this.drill = new Drill(stage, room, vesper, (event, p) => sound.cue(event, this.drill.wave, p))
+    this.director = new Director(stage, this.fx, player, this.weapon, this.drill)
+    this.player.event = event => sound.move(event)
+    this.hud = new HUD(this.panel, room.meta.blocks)
+    this.menu = new Menu(id => {
+      if (!id || id === 'scale' || id === 'reflection') this.pendingSize = true
       this.mix()
     })
     this.resize()
   }
-  async prepare(manual:boolean){
+  async prepare(manual: boolean) {
     // Exercise every program before giving control to the player. A first
     // explosion, the shutter and the optic should never trigger a shader hitch.
-    const {stage,director}=this
+    const { stage, director } = this
     director.reset()
-    stage.draw(director.frame(.27))
+    stage.draw(director.frame(0.27))
     stage.draw(director.frame(4.29))
     director.end()
-    this.simulate(.016,idle())
+    this.simulate(0.016, idle())
     stage.draw(0)
     await nextFrame()
     this.home()
     this.poster(0)
     this.bind()
-    el('loader').hidden=true
+    el('loader').hidden = true
     document.body.classList.add('loaded')
-    if(!this.sound.available)notice('Some audio is unavailable.',3500)
-    if(!manual)requestAnimationFrame(this.frame)
+    if (!this.sound.available) notice('Some audio is unavailable.', 3500)
+    if (!manual) requestAnimationFrame(this.frame)
   }
-  private home(){
-    this.mode='home'
-    this.time=0;this.cinematic=0
+  private home() {
+    this.mode = 'home'
+    this.time = 0
+    this.cinematic = 0
     this.input.clear()
     this.menu.show('home')
     this.release()
     this.director.reset()
-    this.panel.hidden=true
+    this.panel.hidden = true
     this.sound.stop()
-    this.lastMenuFrame=0
+    this.lastMenuFrame = 0
   }
-  private mix(){
-    const {volume,music,announcements,muted}=this.menu.options
-    this.sound.settings(volume/100,music/100,announcements,muted)
+  private mix() {
+    const { volume, music, announcements, muted } = this.menu.options
+    this.sound.settings(volume / 100, music / 100, announcements, muted)
   }
-  private resize(){
-    const o=this.menu.options
-    this.stage.reflection=o.reflection
-    this.stage.resize(o.scale/100)
+  private resize() {
+    const o = this.menu.options
+    this.stage.reflection = o.reflection
+    this.stage.resize(o.scale / 100)
     this.hud.resize()
-    this.pendingSize=false
+    this.pendingSize = false
   }
-  private poster(dt:number){
-    const m=this.motion
-    m.x=damp(m.x,m.dx,4.7,dt);m.y=damp(m.y,m.dy,4.7,dt)
-    this.time+=dt
-    this.director.poster(this.time,m.x,m.y)
+  private poster(dt: number) {
+    const m = this.motion
+    m.x = damp(m.x, m.dx, 4.7, dt)
+    m.y = damp(m.y, m.dy, 4.7, dt)
+    this.time += dt
+    this.director.poster(this.time, m.x, m.y)
     this.stage.draw(this.time)
   }
-  private enter(intro:boolean){
+  private enter(intro: boolean) {
     this.sound.unlock()
     this.mix()
     this.input.clear()
     this.menu.show(null)
     this.capture()
-    this.finished=0
-    this.previous=performance.now()
-    this.cinematic=0;this.time=0
+    this.finished = 0
+    this.previous = performance.now()
+    this.cinematic = 0
+    this.time = 0
     this.director.reset()
-    if(intro){
-      this.mode='intro'
+    if (intro) {
+      this.mode = 'intro'
       this.sound.intro()
-    }else{
+    } else {
       this.start(false)
     }
   }
-  private start(continuous:boolean){
-    this.mode='play'
+  private start(continuous: boolean) {
+    this.mode = 'play'
     this.director.end(continuous)
     this.sound.range(this.drill.targets.length)
-    this.equip=continuous?1:0
+    this.equip = continuous ? 1 : 0
     this.hud.reset(this.time)
   }
-  private pause(){
-    if(this.menu.view)return
+  private pause() {
+    if (this.menu.view) return
     this.input.clear()
     this.sound.pause()
-    this.lastPause=performance.now()
-    this.panel.hidden=true
-    const kills=this.drill.stats.kills
-    const text=this.mode==='intro'?'Opening sequence':'Wave '+(this.drill.wave+1)+'   /   '+kills+(kills===1?' drone down':' drones down')
-    el('pause-text').textContent=text
+    this.lastPause = performance.now()
+    this.panel.hidden = true
+    const kills = this.drill.stats.kills
+    const text =
+      this.mode === 'intro'
+        ? 'Opening sequence'
+        : 'Wave ' + (this.drill.wave + 1) + '   /   ' + kills + (kills === 1 ? ' drone down' : ' drones down')
+    el('pause-text').textContent = text
     this.menu.show('pause')
     this.release()
   }
-  private resume(){
-    if(this.menu.view!=='pause')return
+  private resume() {
+    if (this.menu.view !== 'pause') return
     this.menu.show(null)
     this.input.clear()
     this.capture()
-    this.previous=performance.now()
+    this.previous = performance.now()
     this.sound.unlock()
     this.mix()
   }
-  private release(){
+  private release() {
     this.captureTicket++
-    this.free=false
-    this.hasLock=false
-    if(document.pointerLockElement)document.exitPointerLock()
+    this.free = false
+    this.hasLock = false
+    if (document.pointerLockElement) document.exitPointerLock()
   }
-  private lockChanged(){
-    if(document.pointerLockElement){
-      if(this.menu.view){this.release();return}
-      this.hasLock=true;this.free=false
-      el('notice').hidden=true
-    }else if(this.hasLock){
-      this.hasLock=false
+  private lockChanged() {
+    if (document.pointerLockElement) {
+      if (this.menu.view) {
+        this.release()
+        return
+      }
+      this.hasLock = true
+      this.free = false
+      el('notice').hidden = true
+    } else if (this.hasLock) {
+      this.hasLock = false
       this.pause()
     }
   }
-  private async capture(){
-    const surface=this.stage.renderer.domElement
-    const ticket=++this.captureTicket
-    try{
-      if(document.pointerLockElement!==surface){
-        try{
-          await surface.requestPointerLock({unadjustedMovement:true})
-        }catch(error){
-          if(ticket!==this.captureTicket)return
-          if(!(error instanceof DOMException&&error.name==='NotSupportedError'))throw error
+  private async capture() {
+    const surface = this.stage.renderer.domElement
+    const ticket = ++this.captureTicket
+    try {
+      if (document.pointerLockElement !== surface) {
+        try {
+          await surface.requestPointerLock({ unadjustedMovement: true })
+        } catch (error) {
+          if (ticket !== this.captureTicket) return
+          if (!(error instanceof DOMException && error.name === 'NotSupportedError')) throw error
           await surface.requestPointerLock()
         }
       }
-      if(ticket!==this.captureTicket)return
+      if (ticket !== this.captureTicket) return
       // The promise can settle before the queued change event. Record the
       // grant here too, so even an immediate loss of capture pauses play.
-      this.hasLock=true
+      this.hasLock = true
       this.lockChanged()
-    }catch{
-      if(ticket!==this.captureTicket)return
-      this.free=true
-      notice('Mouse released. Click the view to retry capture or press P to pause.',2900)
+    } catch {
+      if (ticket !== this.captureTicket) return
+      this.free = true
+      notice('Mouse released. Click the view to retry capture or press P to pause.', 2900)
     }
   }
-  private key(e:KeyboardEvent){
-    const code=e.code,view=this.menu.view
-    if(e.altKey||e.metaKey)return
-    if(!view&&(movementKeys.has(code)||code==='Tab'))e.preventDefault()
-    if(e.repeat)return
-    if(code==='KeyF')void this.menu.fullscreen()
-    else if(code==='KeyM')this.menu.mute()
-    else if(view){
-      if(code==='KeyK')this.menu.toggle('controls')
-      if(code==='Escape'){
-        if(this.menu.back())return
-        if(view==='pause'&&performance.now()-this.lastPause>280)this.resume()
-        if(view==='report')this.home()
+  private key(e: KeyboardEvent) {
+    const code = e.code,
+      view = this.menu.view
+    if (e.altKey || e.metaKey) return
+    if (!view && (movementKeys.has(code) || code === 'Tab')) e.preventDefault()
+    if (e.repeat) return
+    if (code === 'KeyF') void this.menu.fullscreen()
+    else if (code === 'KeyM') this.menu.mute()
+    else if (view) {
+      if (code === 'KeyK') this.menu.toggle('controls')
+      if (code === 'Escape') {
+        if (this.menu.back()) return
+        if (view === 'pause' && performance.now() - this.lastPause > 280) this.resume()
+        if (view === 'report') this.home()
       }
-      if(code==='KeyP'&&view==='pause')this.resume()
-      if(code==='Enter'&&!(e.target instanceof HTMLButtonElement)){
-        if(view==='home')this.enter(true)
-        if(view==='pause')this.resume()
-        if(view==='report')this.enter(false)
+      if (code === 'KeyP' && view === 'pause') this.resume()
+      if (code === 'Enter' && !(e.target instanceof HTMLButtonElement)) {
+        if (view === 'home') this.enter(true)
+        if (view === 'pause') this.resume()
+        if (view === 'report') this.enter(false)
       }
-    }else if(code==='Escape'||code==='KeyP'){
+    } else if (code === 'Escape' || code === 'KeyP') {
       this.pause()
-    }else if(this.mode==='intro'){
-      if(code==='Space'||code==='Enter')this.start(false)
+    } else if (this.mode === 'intro') {
+      if (code === 'Space' || code === 'Enter') this.start(false)
       // Carry a held movement into play without buffering jumps or shots.
-      else if(holdKeys.has(code))this.input.down(code)
-    }else if(code==='KeyH'){
-      this.hud.enabled=!this.hud.enabled
-    }else if(movementKeys.has(code)){
+      else if (holdKeys.has(code)) this.input.down(code)
+    } else if (code === 'KeyH') {
+      this.hud.enabled = !this.hud.enabled
+    } else if (movementKeys.has(code)) {
       this.input.down(code)
     }
   }
-  private bind(){
-    el('deploy').onclick=()=>this.enter(true)
-    for(const id of ['quick','restart','replay'])el(id).onclick=()=>this.enter(false)
-    el('resume').onclick=()=>this.resume()
-    for(const button of document.querySelectorAll<HTMLButtonElement>('.home-button'))button.onclick=()=>this.home()
-    for(const button of document.querySelectorAll<HTMLButtonElement>('main button')){
-      button.addEventListener('mouseenter',()=>this.sound.ui())
-      button.addEventListener('click',()=>{if(this.menu.view)this.sound.ui(true)})
+  private bind() {
+    el('deploy').onclick = () => this.enter(true)
+    for (const id of ['quick', 'restart', 'replay']) el(id).onclick = () => this.enter(false)
+    el('resume').onclick = () => this.resume()
+    for (const button of document.querySelectorAll<HTMLButtonElement>('.home-button'))
+      button.onclick = () => this.home()
+    for (const button of document.querySelectorAll<HTMLButtonElement>('main button')) {
+      button.addEventListener('mouseenter', () => this.sound.ui())
+      button.addEventListener('click', () => {
+        if (this.menu.view) this.sound.ui(true)
+      })
     }
-    window.addEventListener('resize',()=>this.pendingSize=true)
-    window.addEventListener('keydown',e=>this.key(e))
-    window.addEventListener('keyup',e=>this.input.up(e.code))
-    window.addEventListener('blur',()=>this.pause())
-    document.addEventListener('visibilitychange',()=>{if(document.hidden)this.pause()})
-    document.addEventListener('pointerlockchange',()=>this.lockChanged())
-    document.addEventListener('contextmenu',e=>{if(!this.menu.view)e.preventDefault()})
-    document.addEventListener('mousedown',e=>{
-      if(this.menu.view)return
-      e.preventDefault()
-      if(this.free)void this.capture()
-      if(this.mode==='play'||(this.mode==='intro'&&e.button===2))this.input.down('Mouse'+e.button)
+    window.addEventListener('resize', () => (this.pendingSize = true))
+    window.addEventListener('keydown', e => this.key(e))
+    window.addEventListener('keyup', e => this.input.up(e.code))
+    window.addEventListener('blur', () => this.pause())
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.pause()
     })
-    document.addEventListener('mouseup',e=>this.input.up('Mouse'+e.button))
-    document.addEventListener('mousemove',e=>{
-      if(this.mode==='home'){
-        this.motion.dx=e.clientX/innerWidth*2-1;this.motion.dy=e.clientY/innerHeight*2-1
+    document.addEventListener('pointerlockchange', () => this.lockChanged())
+    document.addEventListener('contextmenu', e => {
+      if (!this.menu.view) e.preventDefault()
+    })
+    document.addEventListener('mousedown', e => {
+      if (this.menu.view) return
+      e.preventDefault()
+      if (this.free) void this.capture()
+      if (this.mode === 'play' || (this.mode === 'intro' && e.button === 2)) this.input.down('Mouse' + e.button)
+    })
+    document.addEventListener('mouseup', e => this.input.up('Mouse' + e.button))
+    document.addEventListener('mousemove', e => {
+      if (this.mode === 'home') {
+        this.motion.dx = (e.clientX / innerWidth) * 2 - 1
+        this.motion.dy = (e.clientY / innerHeight) * 2 - 1
       }
-      if(!this.menu.view&&this.mode==='play'&&(this.hasLock||this.free))this.input.motion(e.movementX,e.movementY)
+      if (!this.menu.view && this.mode === 'play' && (this.hasLock || this.free))
+        this.input.motion(e.movementX, e.movementY)
     })
   }
 
-  private end(){
-    this.mode='report'
-    this.panel.hidden=true
+  private end() {
+    this.mode = 'report'
+    this.panel.hidden = true
     this.menu.result(this.drill.stats)
     this.release()
     this.input.clear()
     this.sound.stopDeck()
   }
-  private simulate(dt:number,control:Controls){
-    const {player:p,drill,weapon,stage,fx}=this
-    const {field,bob,sensitivity}=this.menu.options
-    const t=this.time+=dt
-    if(drill.done){
-      this.finished+=dt
-      control=idle()
+  private simulate(dt: number, control: Controls) {
+    const { player: p, drill, weapon, stage, fx } = this
+    const { field, bob, sensitivity } = this.menu.options
+    const t = (this.time += dt)
+    if (drill.done) {
+      this.finished += dt
+      control = idle()
     }
-    p.tick(dt,control,sensitivity)
-    p.camera(stage.camera,t,field,bob/100)
-    drill.tick(dt,t,stage.camera,p.moved)
-    const hit=p.canFire&&!drill.done?drill.shoot(stage.camera,p):null
-    this.equip=clamp(this.equip+dt/.214)
-    weapon.pose(stage,t,p,ramp(0,1,this.equip),bob/100)
-    if(hit){
-      fx.shot(t,weapon.tip,p.aim,hit)
-      this.hud.shot(hit,t)
-      this.sound.shot(hit,drill.stats.chain)
+    p.tick(dt, control, sensitivity)
+    p.camera(stage.camera, t, field, bob / 100)
+    drill.tick(dt, t, stage.camera, p.moved)
+    const hit = p.canFire && !drill.done ? drill.shoot(stage.camera, p) : null
+    this.equip = clamp(this.equip + dt / 0.214)
+    weapon.pose(stage, t, p, ramp(0, 1, this.equip), bob / 100)
+    if (hit) {
+      fx.shot(t, weapon.tip, p.aim, hit)
+      this.hud.shot(hit, t)
+      this.sound.shot(hit, drill.stats.chain)
     }
   }
-  play(dt:number,control:Controls){
+  play(dt: number, control: Controls) {
     // Substep movement and combat when a frame is missed. Mouse deltas and
     // instant actions belong to the first step of a rendered frame only.
-    const steps=Math.max(1,Math.ceil(dt*60-.00001))
-    for(let i=0;i<steps;i++){
-      this.simulate(dt/steps,control)
-      if(!i&&steps>1)control={...control,dx:0,dy:0,jump:false,reload:false,inspect:false}
+    const steps = Math.max(1, Math.ceil(dt * 60 - 0.00001))
+    for (let i = 0; i < steps; i++) {
+      this.simulate(dt / steps, control)
+      if (!i && steps > 1) control = { ...control, dx: 0, dy: 0, jump: false, reload: false, inspect: false }
     }
-    const {stage,fx,drill,time,player}=this
+    const { stage, fx, drill, time, player } = this
     fx.begin(time)
-    for(const a of drill.targets)fx.drone(a.pod,a.slot)
+    for (const a of drill.targets) fx.drone(a.pod, a.slot)
     fx.finish(time)
     this.sound.track(drill)
-    stage.telemetry.refresh(time,drill.wave,drill.remaining)
+    stage.telemetry.refresh(time, drill.wave, drill.remaining)
     stage.draw(time)
-    this.hud.draw(player,drill,time)
-    if(this.finished>1.386)this.end()
+    this.hud.draw(player, drill, time)
+    if (this.finished > 1.386) this.end()
   }
-  frame=(now:number)=>{
-    const dt=Math.max(0,(now-this.previous)*.001)
-    this.previous=now
-    const resized=this.pendingSize
-    if(resized&&innerWidth&&innerHeight)this.resize()
-    if(this.mode==='home'){
+  frame = (now: number) => {
+    const dt = Math.max(0, (now - this.previous) * 0.001)
+    this.previous = now
+    const resized = this.pendingSize
+    if (resized && innerWidth && innerHeight) this.resize()
+    if (this.mode === 'home') {
       // An idle title/menu shouldn't drive the GPU at the display's peak rate.
-      if(resized||now-this.lastMenuFrame>=32.2){
-        this.poster(Math.min(.115,(now-this.lastMenuFrame)*.001))
-        this.lastMenuFrame=now
+      if (resized || now - this.lastMenuFrame >= 32.2) {
+        this.poster(Math.min(0.115, (now - this.lastMenuFrame) * 0.001))
+        this.lastMenuFrame = now
       }
-    }else if(this.menu.view){
-      if(resized)this.stage.draw(this.time)
-    }else if(this.mode==='intro'){
-      this.cinematic=Math.min(this.cinematic+dt,introSeconds)
-      this.time=this.director.frame(this.cinematic,this.menu.options.field)
-      if(this.cinematic>=introSeconds){
+    } else if (this.menu.view) {
+      if (resized) this.stage.draw(this.time)
+    } else if (this.mode === 'intro') {
+      this.cinematic = Math.min(this.cinematic + dt, introSeconds)
+      this.time = this.director.frame(this.cinematic, this.menu.options.field)
+      if (this.cinematic >= introSeconds) {
         this.start(true)
-        this.play(0,idle())
-      }else this.stage.draw(this.time)
-    }else if(this.mode==='play'){
-      this.play(Math.min(dt,.164),this.input.sample())
+        this.play(0, idle())
+      } else this.stage.draw(this.time)
+    } else if (this.mode === 'play') {
+      this.play(Math.min(dt, 0.164), this.input.sample())
     }
     requestAnimationFrame(this.frame)
   }

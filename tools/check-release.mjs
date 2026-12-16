@@ -2,67 +2,67 @@
 import assert from 'node:assert/strict'
 import { inChrome, after, snapshot } from './chrome.mjs'
 
-const keep=process.argv.includes('--pictures')
-async function check(page){
-  const key=k=>page.keyboard.press(k)
-  const wait=func=>page.waitForFunction(func,undefined,{timeout:6500})
-  const enter=async selector=>{
+const keep = process.argv.includes('--pictures')
+async function check(page) {
+  const key = k => page.keyboard.press(k)
+  const wait = func => page.waitForFunction(func, undefined, { timeout: 6500 })
+  const enter = async selector => {
     await page.locator(selector).click()
-    await wait(()=>!!document.pointerLockElement)
-    await wait(()=>!document.querySelector('#hud').hidden)
+    await wait(() => !!document.pointerLockElement)
+    await wait(() => !document.querySelector('#hud').hidden)
   }
-  const offline=page.url().startsWith('file:')
-  const label=offline?'portable':'web'
-  const state=await page.evaluate(()=>({
-    injected:'game' in window,
-    width:document.querySelector('#view').width,
-    fonts:[...document.fonts].map(f=>f.status),
-    packaged:Object.keys(window.__astraFiles??{}).length,
-    network:performance.getEntriesByType('resource').filter(r=>r.name.startsWith('http')).length
+  const offline = page.url().startsWith('file:')
+  const label = offline ? 'portable' : 'web'
+  const state = await page.evaluate(() => ({
+    injected: 'game' in window,
+    width: document.querySelector('#view').width,
+    fonts: [...document.fonts].map(f => f.status),
+    packaged: Object.keys(window.__astraFiles ?? {}).length,
+    network: performance.getEntriesByType('resource').filter(r => r.name.startsWith('http')).length,
   }))
-  assert.equal(state.injected,false)
-  assert.ok(state.width>=1280)
-  assert.deepEqual(state.fonts,['loaded','loaded','loaded'])
-  if(offline){
-    assert.equal(state.network,0)
-    assert.equal(state.packaged,46)
+  assert.equal(state.injected, false)
+  assert.ok(state.width >= 1280)
+  assert.deepEqual(state.fonts, ['loaded', 'loaded', 'loaded'])
+  if (offline) {
+    assert.equal(state.network, 0)
+    assert.equal(state.packaged, 46)
   }
-  await after(page,311)
-  if(keep)await snapshot(page,label+'-title')
+  await after(page, 311)
+  if (keep) await snapshot(page, label + '-title')
   await key('f')
-  await wait(()=>!!document.fullscreenElement)
+  await wait(() => !!document.fullscreenElement)
   await key('m')
-  await wait(()=>document.querySelector('#audio-label').textContent==='Audio off')
+  await wait(() => document.querySelector('#audio-label').textContent === 'Audio off')
   await key('m')
-  const before=Date.now()
-  await enter(offline?'#deploy':'#quick')
-  const ms=Date.now()-before
-  if(offline)assert.ok(ms>=4800&&ms<=6150,'Unexpected opening duration '+ms)
-  await after(page,381)
-  await page.mouse.down({button:'right'})
-  await after(page,292)
-  if(keep)await snapshot(page,label+'-optic')
+  const before = Date.now()
+  await enter(offline ? '#deploy' : '#quick')
+  const ms = Date.now() - before
+  if (offline) assert.ok(ms >= 4800 && ms <= 6150, 'Unexpected opening duration ' + ms)
+  await after(page, 381)
+  await page.mouse.down({ button: 'right' })
+  await after(page, 292)
+  if (keep) await snapshot(page, label + '-optic')
   await page.mouse.down()
-  await after(page,27)
+  await after(page, 27)
   await page.mouse.up()
-  await page.mouse.up({button:'right'})
-  await after(page,484)
+  await page.mouse.up({ button: 'right' })
+  await after(page, 484)
   await key('p')
-  await wait(()=>!document.querySelector('#pause').hidden&&!document.pointerLockElement)
-  assert.match(await page.locator('#pause-text').textContent(),/1 drone/)
+  await wait(() => !document.querySelector('#pause').hidden && !document.pointerLockElement)
+  assert.match(await page.locator('#pause-text').textContent(), /1 drone/)
   await enter('#resume')
   await key('h')
-  await wait(()=>document.querySelector('#hud').hidden)
+  await wait(() => document.querySelector('#hud').hidden)
   await key('h')
-  await wait(()=>!document.querySelector('#hud').hidden)
+  await wait(() => !document.querySelector('#hud').hidden)
   await key('v')
-  await after(page,1104)
-  if(keep)await snapshot(page,label+'-inspect')
+  await after(page, 1104)
+  if (keep) await snapshot(page, label + '-inspect')
   await key('p')
   await page.locator('#pause .home-button').click()
   await key('f')
-  await wait(()=>!document.fullscreenElement&&!document.querySelector('#home').hidden)
-  console.log(label,'passed',state,'start to playable',ms,'ms')
+  await wait(() => !document.fullscreenElement && !document.querySelector('#home').hidden)
+  console.log(label, 'passed', state, 'start to playable', ms, 'ms')
 }
-await inChrome(check,{local:'release/Cold Start.html'})
-await inChrome(check,{production:true,width:1440,height:900})
+await inChrome(check, { local: 'release/Cold Start.html' })
+await inChrome(check, { production: true, width: 1440, height: 900 })
