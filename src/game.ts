@@ -13,7 +13,8 @@ import { Sound } from './sound.ts'
 import { Weapon } from './weapon.ts'
 
 type Mode='home'|'intro'|'play'|'report'
-const movementKeys=new Set(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowRight','ArrowLeft','Space','KeyR','KeyV','KeyC','ShiftLeft','ShiftRight','ControlLeft'])
+const holdKeys=new Set(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowRight','ArrowLeft','KeyC','ShiftLeft','ShiftRight','ControlLeft'])
+const movementKeys=new Set([...holdKeys,'Space','KeyR','KeyV'])
 const nextFrame=()=>new Promise<number>(resolve=>requestAnimationFrame(resolve))
 
 export class Game {
@@ -129,7 +130,6 @@ export class Game {
     this.sound.range(this.drill.targets.length)
     this.equip=continuous?1:0
     this.hud.reset(this.time)
-    this.input.clear()
   }
   private pause(){
     if(this.menu.view)return
@@ -137,7 +137,8 @@ export class Game {
     this.sound.pause()
     this.lastPause=performance.now()
     this.panel.hidden=true
-    const text=this.mode==='intro'?'Opening sequence':'Wave '+(this.drill.wave+1)+'   /   '+this.drill.stats.kills+' drones down'
+    const kills=this.drill.stats.kills
+    const text=this.mode==='intro'?'Opening sequence':'Wave '+(this.drill.wave+1)+'   /   '+kills+(kills===1?' drone down':' drones down')
     el('pause-text').textContent=text
     this.menu.show('pause')
     this.release()
@@ -215,6 +216,8 @@ export class Game {
       this.pause()
     }else if(this.mode==='intro'){
       if(code==='Space'||code==='Enter')this.start(false)
+      // Carry a held movement into play without buffering jumps or shots.
+      else if(holdKeys.has(code))this.input.down(code)
     }else if(code==='KeyH'){
       this.hud.enabled=!this.hud.enabled
     }else if(movementKeys.has(code)){
@@ -241,7 +244,7 @@ export class Game {
       if(this.menu.view)return
       e.preventDefault()
       if(this.free)void this.capture()
-      if(this.mode==='play')this.input.down('Mouse'+e.button)
+      if(this.mode==='play'||(this.mode==='intro'&&e.button===2))this.input.down('Mouse'+e.button)
     })
     document.addEventListener('mouseup',e=>this.input.up('Mouse'+e.button))
     document.addEventListener('mousemove',e=>{
@@ -313,7 +316,7 @@ export class Game {
       if(resized)this.stage.draw(this.time)
     }else if(this.mode==='intro'){
       this.cinematic=Math.min(this.cinematic+dt,introSeconds)
-      this.time=this.director.frame(this.cinematic)
+      this.time=this.director.frame(this.cinematic,this.menu.options.field)
       if(this.cinematic>=introSeconds){
         this.start(true)
         this.play(0,idle())

@@ -94,7 +94,7 @@ export class Director {
     this.fx.finish(t)
   }
   // Returns the time of the particle simulation, including the final speed ramp.
-  frame(t:number){
+  frame(t:number,field=63){
     const s=this.stage,c=s.camera,l=s.post.look
     const index=t<cuts[1]?0:t<cuts[2]?1:t<cuts[3]?2:3
     if(t<this.last)this.reset()
@@ -118,7 +118,7 @@ export class Director {
     if(index===0)this.wake(t,u)
     else if(index===1)this.launch(t,u,fresh)
     else if(index===2)this.pursuit(t,u)
-    else this.trigger(t,u,clock)
+    else this.trigger(t,u,clock,field)
     this.fx.finish(clock)
     c.updateMatrixWorld()
     return clock
@@ -198,7 +198,7 @@ export class Director {
     this.fx.drone(d,4,1,true)
     this.cameraLight(d.root.position,t,.311)
   }
-  private trigger(t:number,u:number,clock:number){
+  private trigger(t:number,u:number,clock:number,field:number){
     const s=this.stage,c=s.camera,l=s.post.look,d=this.star,p=this.player
     s.telemetry.refresh(clock)
     const phase=ramp(cuts[3],shoot,t)
@@ -209,7 +209,7 @@ export class Director {
     const lock=ramp(3.484,4.117,t)
     c.position.set(.079*(1-settle),1.657-.077*(1-lock)+.013*settle,room.spawnZ+.264*(1-lock))
     c.rotation.set(.092-.05*lock+.057*recoil,-.099*(1-lock)+.009*recoil,.088*(1-lock)+.033*recoil,'YXZ')
-    this.lens(.088*(1-lock)+.033*recoil,mix(65,60,lock)+settle*3,4.439,2.9*(1-settle))
+    this.lens(.088*(1-lock)+.033*recoil,mix(mix(65,60,lock),field,settle),4.439,2.9*(1-settle))
     l.brightness.value=.856;l.rush.value=(1-lock)*.38+.723*peak
     l.chroma.value+=3.413*peak
     l.flash.value=.246*peak

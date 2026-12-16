@@ -32,7 +32,8 @@ export class Input {
     const held=(s:string)=>this.held.has(s)
     const pressed=(s:string)=>this.pressed.has(s)
     const c:Controls={
-      ahead:+held('KeyW')- +held('KeyS'),side:+held('KeyD')- +held('KeyA'),
+      ahead:+(held('KeyW')||held('ArrowUp'))- +(held('KeyS')||held('ArrowDown')),
+      side:+(held('KeyD')||held('ArrowRight'))- +(held('KeyA')||held('ArrowLeft')),
       dx:this.dx,dy:this.dy,run:held('ShiftLeft')||held('ShiftRight'),
       jump:pressed('Space'),crouch:held('KeyC')||held('ControlLeft'),
       inspect:pressed('KeyV'),shoot:held('Mouse0')||pressed('Mouse0'),
