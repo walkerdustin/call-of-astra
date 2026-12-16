@@ -156,7 +156,7 @@ export class Stage {
     u.mirror.value=this.mirror.texture
     u.pass.value=0
   }
-  draw(t:number) {
+  draw(t:number,output:T.WebGLRenderTarget|null=null) {
     if(!this.warm)this.bakeLighting()
     const r=this.renderer, u=this.shared
     r.info.reset()
@@ -175,6 +175,6 @@ export class Stage {
       this.nearCamera.updateMatrixWorld()
       r.render(this.hands,this.nearCamera)
     }
-    this.post.draw(r,this.camera,this.nearCamera)
+    this.post.draw(r,this.camera,this.nearCamera,output)
   }
 }

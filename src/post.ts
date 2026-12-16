@@ -82,7 +82,7 @@ export class Post {
     this.glows.forEach((g,i)=>g.setSize(Math.ceil(w/(2<<i)),Math.ceil(h/(2<<i))))
   }
 
-  draw(r:T.WebGLRenderer,camera:T.PerspectiveCamera,near:T.PerspectiveCamera){
+  draw(r:T.WebGLRenderer,camera:T.PerspectiveCamera,near:T.PerspectiveCamera,output:T.WebGLRenderTarget|null){
     this.inv.multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse)
     const world=camera.projectionMatrixInverse.elements,rig=near.projectionMatrixInverse.elements
     this.inverseFov.set(world[0],world[5],rig[0],rig[5])
@@ -107,6 +107,6 @@ export class Post {
       pass(this.blur,target)
       src=target
     }
-    pass(this.composite,null)
+    pass(this.composite,output)
   }
 }
