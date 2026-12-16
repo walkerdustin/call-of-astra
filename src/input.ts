@@ -1,0 +1,45 @@
+export interface Controls {
+  ahead: number
+  side: number
+  dx: number
+  dy: number
+  run: boolean
+  crouch: boolean
+  jump: boolean
+  inspect: boolean
+  shoot: boolean
+  aim: boolean
+  reload: boolean
+}
+
+export function idle():Controls {
+  return {ahead:0,side:0,dx:0,dy:0,run:false,crouch:false,jump:false,inspect:false,shoot:false,aim:false,reload:false}
+}
+
+/** Events between frames are buffered so a short click still produces one pulse. */
+export class Input {
+  held=new Set<string>()
+  private pressed=new Set<string>()
+  private dx=0
+  private dy=0
+  down(code:string){this.held.add(code);this.pressed.add(code)}
+  up(code:string){this.held.delete(code)}
+  motion(x:number,y:number){this.dx+=x;this.dy+=y}
+  clear(){
+    this.held.clear();this.pressed.clear();this.dx=this.dy=0
+  }
+  sample():Controls {
+    const held=(s:string)=>this.held.has(s)
+    const pressed=(s:string)=>this.pressed.has(s)
+    const c:Controls={
+      ahead:+held('KeyW')- +held('KeyS'),side:+held('KeyD')- +held('KeyA'),
+      dx:this.dx,dy:this.dy,run:held('ShiftLeft')||held('ShiftRight'),
+      jump:pressed('Space'),crouch:held('KeyC')||held('ControlLeft'),
+      inspect:pressed('KeyV'),shoot:held('Mouse0')||pressed('Mouse0'),
+      aim:held('Mouse2'),reload:pressed('KeyR')
+    }
+    this.pressed.clear()
+    this.dx=this.dy=0
+    return c
+  }
+}

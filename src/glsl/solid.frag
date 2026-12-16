@@ -17,7 +17,7 @@ uniform float time;
 uniform float damage;
 uniform float optic;
 uniform float charge;
-uniform float frost;
+uniform float lid;
 uniform float environment;
 uniform float mirrorLevel;
 varying vec3 vWorld;
@@ -77,6 +77,9 @@ vec3 glare(vec3 r,float gloss){
 
 void main(){
   if(pass==1. && vWorld.y<.024)discard;
+  #ifdef SHUTTER
+    if(length(vLocal.xy-vec2(lid*.13,0.))>.154)discard;
+  #endif
   float kind=floor(vFinish.y+.5);
   bool decal=kind==6.||kind==15.;
   bool floorMat=kind==2.;
@@ -142,7 +145,7 @@ void main(){
     edge=max(naturalEdge,edge);
     float scrape=smoothstep(.556,.75,detail.b*.71+dirt.b*.46);
     float chips=smoothstep(.76,.966,detail.b*.61+dirt.g*.29+dirt.r*.37+edge*.285);
-    float polish=clamp(wear*(scrape+chips*1.38+edge*max(0.,detail.r-.39)*1.45),0.,1.);
+    float polish=clamp(wear*(scrape+chips*.86+edge*max(0.,detail.r-.405)*.99),0.,1.);
     A*=1.+(grime*.405+high*.127)*(.28+wear);
     A*=1.-max(0.,dirt.g-.619)*.35*wear;
     A=mix(A,vec3(.586,.6,.596),polish);
@@ -154,6 +157,12 @@ void main(){
       height+=high*.0004*scale;
     }
     if(cloth||kind==10.||kind==12.) {
+      if(kind==13.){
+        float camo=dirt.r*.5+detail.r*.26+detail.g*.14+detail.b*.1;
+        A=mix(A,vec3(.118,.126,.109),.57*smoothstep(.486,.511,camo));
+        A=mix(A,vec3(.423,.349,.251),.62*smoothstep(.612,.635,camo));
+        A=mix(A,vec3(.172,.201,.172),.69*(1.-smoothstep(.32,.33,camo)));
+      }
       float weave=cloth?552.:(kind==12.?325.:424.);
       vec2 c=coord*weave;
       c=vec2(c.x-c.y,c.x+c.y);
@@ -182,10 +191,12 @@ void main(){
     height=high*.0012*wear*scale;
   }
   if(kind==7.)opacity=.38;
+  #ifndef POD
   if(kind==11.){
-    opacity=.198+optic*.061;
+    opacity=.23+optic*.052;
     A=mix(A,vec3(.059,.55,.57),.47);
   }
+  #endif
   vec3 base=pow(max(A,vec3(.001)),vec3(2.2));
   vec3 F0=mix(vec3(.041),base,metal);
   vec3 albedo=base*(1.-metal*.92);
@@ -259,7 +270,32 @@ void main(){
     color+=damage*vec3(1.,.373,.056)*2.8;
   #endif
   if(kind==7.)color+=env*.24;
-  if(kind==11.)color+=env*.06*(1.-optic)+vec3(.006,.078,.115);
+  if(kind==11.){
+    #ifdef POD
+    vec2 p=uv*2.-1.;
+    float r=length(p);
+    if(r>1.) discard;
+    float theta=atan(p.y,p.x);
+    float sectors=step(.24,fract(theta*5.73+time*.13));
+    float hotRing=exp(-abs(r-.73)*33.)*(.92+2.6*sectors);
+    float traces=exp(-abs(r-.84)*82.)+exp(-abs(r-.511)*88.)+exp(-abs(r-.592)*91.)*.63;
+    vec3 nLens=normalize(N+mat3(1.)*vec3(p.x*.57,p.y*.57,0.));
+    float strip=exp(-sq((p.y-p.x*.229-.605)*12.))*smoothstep(-.189,.618,-p.x+.2);
+    vec3 reflection=textureCubeLodEXT(probe,reflect(-V,nLens),1.2).rgb;
+    float pupil=1.-smoothstep(.189,.316,r);
+    float corona=exp(-r*r*5.02);
+    float shine=pow(max(0.,dot(normalize(vec3(-.25,.391,.886)),nLens)),62.);
+    float iris=(.36+.64*detail.r+.15*sin(theta*29.+r*7.))*exp(-abs(r-.41)*14.);
+    color=vec3(.009,.014,.028)+reflection*.153+vec3(.23,.36,.41)*(strip+shine*.62);
+    color+=charge*(vec3(3.24,.037,.006)*(corona+iris+hotRing+traces*.56)+vec3(8.7,1.176,.321)*pupil);
+    color+=damage*2.35;
+    #else
+    float fade=smoothstep(.15,.55,length(uv-.5));
+    float reflection=smoothstep(.48,.5,abs(dot(uv,vec2(.55,.834))-.96));
+    color+=env*.15*(1.-optic)+vec3(.008,.066,.136)+vec3(.018,.19,.26)*(fade+reflection);
+    opacity+=.28*fade;
+    #endif
+  }
   for(int j=0;j<4;j++){
     vec3 L=impulsePos[j]-vWorld;
     float d2=dot(L,L);

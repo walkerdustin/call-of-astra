@@ -198,6 +198,7 @@ export class Model {
     r=Math.min(d*.45,r)
     const g=new T.ExtrudeGeometry(c,{depth:d-2*r,bevelEnabled:r>0,bevelThickness:r,bevelSize:r,bevelSegments:seg,curveSegments:2})
     g.translate(0,0,r-d/2)
+    g.deleteAttribute('uv')
     this.add(g,m,pos,rot)
   }
   // Loft profiles in local XY along Z. Section entries are [z, w, h, corner, cx, cy].
@@ -208,7 +209,7 @@ export class Model {
         const a=(j+i/round)*H
         const sx=j===0||j===3?1:-1,sy=j<2?1:-1
         p.push(x+sx*(w/2-c)+Math.cos(a)*c,y+sy*(h/2-c)+Math.sin(a)*c,z)
-        uv.push((j+i/round)/4,z)
+        uv.push(.5,.5)
       }
     }
     const n=(round+1)*4

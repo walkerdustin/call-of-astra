@@ -41,6 +41,7 @@ export class Stage {
   private scale=1
   reflection=true
   shared={
+    screenHeight:{value:1},
     eye:{value:this.camera.position},cameraRight:{value:X.clone()},cameraUp:{value:Y.clone()},
     impulsePos:{value:vectors(4)},impulseColor:{value:vectors(4)},pods:{value:vectors(6).map(v=>v.set(100,-10,100))},
     time:{value:0},pass:{value:0},optic:{value:0},environment:{value:.74},mirrorLevel:{value:1},
@@ -90,7 +91,7 @@ export class Stage {
   }
   surface(type:'world'|'gun'|'pod'|'glass'|'optic'='world') {
     const transparent=type==='glass'||type==='optic'
-    const uniforms={...this.shared,damage:{value:0},charge:{value:1},frost:{value:0}}
+    const uniforms={...this.shared,damage:{value:0},charge:{value:1},lid:{value:0}}
     return new T.ShaderMaterial({
       vertexShader,fragmentShader,uniforms,transparent,depthWrite:!transparent,
       defines:type==='pod'?{POD:1}:type==='gun'||type==='optic'?{FIRST_PERSON:1}:{}
@@ -105,6 +106,7 @@ export class Stage {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio,Math.sqrt(2950000/(w*h)))*scale)
     this.renderer.setSize(w,h,false)
     this.renderer.getDrawingBufferSize(this.size)
+    this.shared.screenHeight.value=this.size.y
     this.post.resize(this.size.x,this.size.y)
     this.mirror.setSize(Math.ceil(this.size.x*.412),Math.ceil(this.size.y*.412))
   }
