@@ -1,6 +1,6 @@
 // Vesper autonomous target. Positive Z faces the viewer. Positions are millimeters.
 import { readFileSync } from 'node:fs'
-import { K, H, TAU, PI, Model, mat, paint, emit, rubber, shade, contour, dice } from './lib.mjs'
+import { K, H, TAU, PI, Model, mat, paint, emit, rubber, contour, dice } from './lib.mjs'
 
 const b=new Model('vesper',{step:33})
 b.atlas=JSON.parse(readFileSync('.work/atlas.json'))
@@ -20,7 +20,7 @@ const grid=mat(0x333941,.51,.34,K.perforated,.34)
 const chrome=mat(0xc0cbd1,.19,.919,K.steel,.292)
 const glass=mat(0x1b2533,.15,.336,K.steel,.094)
 const light=emit(0xff2005,4.6), pin=emit(0xff5418,6.65),cool=emit(0x70e2ff,4.581)
-const front=[H,0,0],side=[0,H,0]
+const front=[H,0,0]
 
 function circle(m,pos,r,d,seg=48,top=r,open=false){
   b.tube(m,pos,r,d,front,seg,top,open)

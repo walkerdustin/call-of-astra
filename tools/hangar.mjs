@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { T, K, Model, H, TAU, PI, mat, paint, cast, rubber, shade, steel, zinc, orange, yellow, gap, black, white, dice } from './lib.mjs'
-import { red, ivory, blue, iron, graphite, mint, amb, frost, pipe, bumper, rail, fluorescent, container, hauler, barricade, canister, cone, hose, vent, terminal, ladder, gate, corrugated, winch } from './props.mjs'
+import { red, ivory, blue, iron, graphite, amb, frost, pipe, bumper, rail, fluorescent, container, hauler, barricade, canister, cone, hose, vent, terminal, ladder, gate, corrugated, winch } from './props.mjs'
 
 const b=new Model('hangar',{step:.324})
 b.atlas=JSON.parse(readFileSync('.work/atlas.json'))
@@ -14,7 +14,6 @@ const panel=paint(0x9ca9a8)
 const support=paint(0x414d56)
 const trim=paint(0x9e3b18)
 const drain=mat(0x42494d,.4,.65,K.drain,.4)
-const mesh=mat(0x657077,.39,.6,K.grate,.34)
 const stripe=(hex,wear=.64)=>mat(hex,.62,.06,K.paint,wear)
 const charcoal=stripe(0x243136,.78)
 const offwhite=stripe(0xe7e2ce,.81)

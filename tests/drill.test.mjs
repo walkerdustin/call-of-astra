@@ -34,6 +34,36 @@ test('short clicks are consumed exactly once, motion is relative, pause clears h
   assert.deepEqual(input.sample(),idle())
 })
 
+test('opposite directions cancel and multiple bindings do not double the movement',()=>{
+  const i=new Input()
+  for(const key of ['KeyW','ArrowUp','ArrowLeft','KeyD'])i.down(key)
+  assert.deepEqual(i.sample(),{...idle(),ahead:1})
+  i.up('KeyW');i.up('KeyD')
+  assert.deepEqual(i.sample(),{...idle(),ahead:1,side:-1})
+  i.down('KeyS')
+  assert.deepEqual(i.sample(),{...idle(),side:-1})
+})
+
+test('repeated aim reversals keep camera changes bounded and settle fully',()=>{
+  for(const hz of [60,120,165,240]){
+    const p=new Player([]),lens=new T.PerspectiveCamera()
+    let last=0
+    for(let i=0;i<2*hz;i++){
+      const aim=Math.floor(i*8/hz)%2===0
+      p.tick(1/hz,{...idle(),aim})
+      p.camera(lens,i/hz)
+      assert.ok(p.aim>=0&&p.aim<=1)
+      assert.ok(Math.abs(last-p.aim)<8.4/hz)
+      assert.ok(lens.fov>=63*.667-.001&&lens.fov<=63)
+      last=p.aim
+    }
+    for(let i=0;i<hz/2;i++)p.tick(1/hz,{...idle(),aim:true})
+    assert.equal(p.aim,1)
+    for(let i=0;i<hz/2;i++)p.tick(1/hz,idle())
+    assert.equal(p.aim,0)
+  }
+})
+
 test('aim uses the same timing and field of view across frame rates',()=>{
   for(const hz of [30,60,90,120,165,240]){
     const p=new Player([]),c=new T.PerspectiveCamera()
