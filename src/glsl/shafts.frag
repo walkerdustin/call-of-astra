@@ -22,11 +22,14 @@ void main(){
   vec3 ds=mat3(lightVP)*stepPos*.5;
   float y=eye.y+stepPos.y*jitter;
   float f=0.;
-  for(int i=0;i<count;i++){
-    float vis=textureLod(lightDepth,s,0.);
+  float vis;
+  #pragma unroll_loop_start
+  for ( int i = 0; i < 22; i ++ ) {
+    vis=textureLod(lightDepth,s,0.);
     f+=vis*(1.-smoothstep(8.7,10.,y))*(.63+.37*exp(-abs(y-1.6)*.62));
     s+=ds;y+=stepPos.y;
   }
+  #pragma unroll_loop_end
   float k=pow(max(0.,dot(sunlight,ray)),4.);
   float amount=f*dt*(.009+.046*k);
   gl_FragColor=vec4(amount,amount,amount,z);

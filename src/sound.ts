@@ -117,6 +117,11 @@ export class Sound {
       if(v)this.motors.push(v)
     }
   }
+  stopDeck(){
+    this.volume(this.deck,0,.136)
+    const end=(this.context?.currentTime??0)+.72
+    for(const loop of [this.deck,this.music,...this.motors])loop?.source.stop(end)
+  }
   track(drill:Drill){
     const c=this.context
     if(!c)return

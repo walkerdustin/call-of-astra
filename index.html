@@ -3,13 +3,131 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#101416">
+  <meta name="theme-color" content="#0b1014">
+  <meta name="description" content="A timed first-person drone trial at Astra's alpine flight deck.">
   <link rel="icon" href="/mark.svg" type="image/svg+xml">
-  <title>ASTRA / Cold Start</title>
-  <style>body{margin:0;background:#111720;color:white}canvas{display:block;width:100vw;height:100vh}</style>
+  <title>ASTRA • Cold Start</title>
+  <style>body{margin:0;background:#080e12;color:white}body:not(.loaded) main,body:not(.loaded) canvas{visibility:hidden}</style>
 </head>
 <body>
-  <canvas id="view"></canvas>
+  <svg width="0" height="0" class="icons" aria-hidden="true">
+    <defs>
+      <symbol id="brand" viewBox="0 0 346 56">
+        <path fill="#ff6421" d="M0 55 32 0 41 16 18 55ZM25 55 43 26 51 41 46 49 42 42 34 55ZM38 1H50L70 35 64 46Z"/>
+        <g fill="currentColor" fill-rule="evenodd">
+          <path d="M85 46 106 10H120L142 46H127L124 40H103L99.5 46ZM108 31H119L113.5 21Z"/>
+          <path d="M149 11H190V20H157V24H185L191 30V40L185 46H144V37H178V33H150L144 27V16Z"/>
+          <path d="M197 11H242V21H226V46H213V21H197Z"/>
+          <path d="M250 11H289L295 17V30L289 36 298 46H282L274 36H263V46H250ZM263 20V27H282V20Z"/>
+          <path d="M299 46 319 10H331L351 46H337L334 40H315L312 46ZM320 31H330L325 21Z" transform="translate(-5)"/>
+        </g>
+      </symbol>
+      <symbol id="mark" viewBox="0 0 70 56">
+        <path fill="currentColor" d="M0 55 32 0 41 16 18 55ZM25 55 43 26 51 41 46 49 42 42 34 55ZM38 1H50L70 35 64 46Z"/>
+      </symbol>
+      <symbol id="double" viewBox="0 0 24 24"><path fill="currentColor" d="m2 3 12 9-12 9Zm11 0 11 9-11 9Z"/></symbol>
+      <symbol id="speaker" viewBox="0 0 24 24"><path fill="currentColor" d="M2 9H6L13 3V21L6 15H2Z"/><path fill="none" stroke="currentColor" stroke-width="2" d="M16 8Q20 12 16 16M19 5Q26 12 19 19"/></symbol>
+      <symbol id="mute" viewBox="0 0 24 24"><path fill="currentColor" d="M2 9H6L13 3V21L6 15H2Z"/><path fill="none" stroke="currentColor" stroke-width="2" d="M16 9L22 15M22 9L16 15"/></symbol>
+      <symbol id="expand" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.3" d="M3 9V4H9M15 4H21V9M21 15V20H15M9 20H3V15"/></symbol>
+      <symbol id="tune" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M2 6H22M2 12H22M2 18H22M8 3V9M16 9V15M11 15V21"/></symbol>
+      <symbol id="enter" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M4 13H21V5M10 7L4 13L10 19"/></symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path fill="currentColor" d="M5 4H10L18 12 10 20H5L13 12Z"/></symbol>
+      <symbol id="back" viewBox="0 0 24 24"><path fill="currentColor" d="M14 4H19L11 12 19 20H14L6 12Z"/></symbol>
+    </defs>
+  </svg>
+
+  <canvas id="view" aria-label="Flight deck 07"></canvas>
+  <canvas id="hud" aria-hidden="true" hidden></canvas>
+
+  <div id="loader">
+    <svg aria-label="Astra" class="brand"><use href="#brand"/></svg>
+    <div class="rail"><i id="progress"></i></div>
+    <div class="small" id="status" role="status">Loading flight deck</div>
+    <button id="retry" hidden>Reload</button>
+    <noscript>Enable JavaScript in desktop Chrome to play.</noscript>
+  </div>
+
+  <main id="overlay" hidden>
+    <header>
+      <svg class="brand" aria-label="Astra"><use href="#brand"/></svg>
+      <div class="location">
+        <strong>Flight deck <em>07</em></strong>
+        <span class="small">Swiss Alps &nbsp; / &nbsp; 3,460 m</span>
+      </div>
+    </header>
+    <div id="home" class="page" hidden>
+      <div class="eyebrow"><i></i> Drone trial</div>
+      <h1>Cold Start</h1>
+      <p>Destroy 12 drones across three waves.<br>Hit the glowing core for a one-shot kill.</p>
+      <nav>
+        <button id="deploy" class="primary">
+          <svg><use href="#arrow"/></svg>Deploy
+          <kbd>Enter <svg><use href="#enter"/></svg></kbd>
+        </button>
+        <button id="quick" class="text-button"><svg><use href="#double"/></svg>Play without intro</button>
+      </nav>
+      <div id="personal" hidden>Personal best <strong id="personal-score"></strong></div>
+    </div>
+    <div id="pause" class="page" hidden>
+      <div class="eyebrow"><i></i> Cold start</div>
+      <h2>Paused</h2>
+      <p id="pause-text"></p>
+      <nav>
+        <button id="resume" class="primary">
+          <svg><use href="#arrow"/></svg>Resume
+          <kbd>Enter <svg><use href="#enter"/></svg></kbd>
+        </button>
+        <button id="restart" class="text-button">Restart trial</button>
+        <button class="text-button home-button">Main menu</button>
+      </nav>
+    </div>
+    <div id="report" class="page" hidden>
+      <div class="eyebrow"><i></i> Trial complete</div>
+      <h2>Range clear</h2>
+      <div class="result">
+        <div class="medal"><b id="grade"></b></div>
+        <div><span class="small" id="record">Score</span><strong id="score"></strong></div>
+      </div>
+      <dl class="stats">
+        <div><dt>Time</dt><dd id="time"></dd></div>
+        <div><dt>Accuracy</dt><dd id="accuracy"></dd></div>
+        <div><dt>Core hits</dt><dd id="cores"></dd></div>
+        <div><dt>Best chain</dt><dd id="chain"></dd></div>
+      </dl>
+      <nav>
+        <button id="replay" class="primary">
+          <svg><use href="#arrow"/></svg>Run again
+          <kbd>Enter <svg><use href="#enter"/></svg></kbd>
+        </button>
+        <button class="text-button home-button">Main menu</button>
+      </nav>
+    </div>
+    <div id="options" class="page" hidden>
+      <div class="eyebrow"><i></i> Configuration</div>
+      <h2>Settings</h2>
+      <div id="fields"></div>
+      <div class="actions">
+        <button class="text-button" id="defaults">Restore defaults</button>
+        <button class="text-button close"><svg><use href="#back"/></svg> Back <kbd>Esc</kbd></button>
+      </div>
+    </div>
+    <div id="controls" class="page" hidden>
+      <div class="eyebrow"><i></i> Keyboard &amp; mouse</div>
+      <h2>Controls</h2>
+      <div id="bindings"></div>
+      <div class="actions">
+        <button class="text-button close"><svg><use href="#back"/></svg> Back <kbd>Esc</kbd></button>
+      </div>
+    </div>
+    <footer>
+      <button id="keys"><kbd>K</kbd> Controls</button>
+      <button id="settings"><svg><use href="#tune"/></svg> Settings</button>
+      <span></span>
+      <button id="audio"><svg><use id="sound-icon" href="#speaker"/></svg><span id="audio-label">Audio on</span><kbd>M</kbd></button>
+      <button id="fullscreen"><svg><use href="#expand"/></svg><span id="full-label">Fullscreen</span><kbd>F</kbd></button>
+    </footer>
+  </main>
+  <div id="notice" role="status" hidden></div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

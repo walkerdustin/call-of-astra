@@ -1,36 +1,49 @@
+import './style.css'
 import { model, textures } from './assets.ts'
 import { Stage } from './render.ts'
-import { Weapon } from './weapon.ts'
+import { Game } from './game.ts'
+import { el } from './menu.ts'
+import { Sound } from './sound.ts'
 import { Player } from './player.ts'
-import { Effects } from './effects.ts'
-import { Drill } from './drill.ts'
-import { idle } from './input.ts'
-import { Director } from './director.ts'
-const [tex,room,gun,bot]=await Promise.all([textures(),model('hangar'),model('kestrel'),model('vesper')])
-const stage=new Stage(document.querySelector('canvas')!,tex,room)
-stage.bakeLighting()
-const weapon=new Weapon(stage,gun)
-const player=new Player(room.meta.blocks)
-const fx=new Effects(stage,room)
-const drill=new Drill(stage,room,bot,()=>{})
-drill.reset()
-let t=0
-function advance(dt=.016,input=idle()){
-  t+=dt
-  player.tick(dt,input)
-  player.camera(stage.camera,t)
-  drill.tick(dt,t,stage.camera,player.moved)
-  const hit=player.canFire?drill.shoot(stage.camera,player):null
-  weapon.pose(stage,t,player)
-  if(hit)fx.shot(t,weapon.tip,player.aim,hit)
-  fx.begin(t)
-  for(const a of drill.targets)fx.drone(a.pod,a.slot)
-  fx.finish(t)
-  stage.draw(t)
-  return drill.stats
+
+function failed(reason:unknown){
+  el('loader').hidden=false
+  el('status').textContent=reason instanceof Error?reason.message:'Flight deck unavailable. Reload in desktop Chrome.'
+  el('retry').hidden=false
+  el('retry').onclick=()=>location.reload()
+  console.error(reason)
 }
-advance()
-window.addEventListener('resize',()=>{stage.resize();stage.draw(t)})
-const director=new Director(stage,fx,player,weapon,drill)
-const movie=(t:number)=>{stage.draw(director.frame(t))}
-Object.assign(window,{stage,weapon,drill,player,fx,advance,idle,director,movie})
+
+async function boot(){
+  const view=el('view') as HTMLCanvasElement
+  const bar=el('progress')
+  const status=el('status')
+  let completed=2
+  const add=(n:number)=>{completed+=n;bar.style.width=Math.round(completed)+'%'}
+  view.addEventListener('webglcontextlost',()=>failed(Error('The graphics context was lost. Reload to reconnect the flight deck.')))
+  const art=textures().then(v=>{add(18);return v})
+  const kestrel=model('kestrel').then(v=>{add(11);return v})
+  const vesper=model('vesper').then(v=>{add(8);return v})
+  const fonts=Promise.all(['700 64px Teko','600 20px Barlow','500 14px Plex'].map(s=>document.fonts.load(s)))
+  const room=await model('hangar')
+  add(21)
+  const player=new Player(room.meta.blocks)
+  const sound=new Sound(player)
+  const decoding=sound.load(()=>add(22/Sound.count))
+  const [images,weapon,drone]=await Promise.all([art,kestrel,vesper,fonts])
+  status.textContent='Lighting flight deck'
+  const stage=new Stage(view,images,room)
+  stage.bakeLighting()
+  add(9)
+  const game=new Game(stage,room,weapon,drone,player,sound)
+  await decoding
+  status.textContent='Calibrating range'
+  add(9)
+  const manual=import.meta.env.DEV&&new URLSearchParams(location.search).has('capture')
+  await game.prepare(manual)
+  if(import.meta.env.DEV&&(manual||new URLSearchParams(location.search).has('qa'))){
+    Object.assign(window,{game})
+  }
+}
+
+boot().catch(failed)
