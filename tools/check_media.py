@@ -1,0 +1,93 @@
+"""Decode the shipped films, check cut timing and verify the stereo mix."""
+
+import argparse
+import subprocess
+from pathlib import Path
+
+import imageio_ffmpeg as ff
+import numpy as np
+import soundfile as sf
+
+RELEASE = Path("release")
+FPS = 60
+SAMPLES = 48000
+
+
+def decode_sound(path):
+    raw = subprocess.check_output(
+        [ff.get_ffmpeg_exe(), "-v", "error", "-xerror", "-i", str(path), "-map", "0:a:0", "-f", "f32le", "-"]
+    )
+    return np.frombuffer(raw, "<f4").reshape(-1, 2)
+
+
+def evaluate(label, size, opening=False):
+    path = RELEASE / f"Cold Start - {label}.mp4"
+    source = ff.read_frames(
+        str(path),
+        pix_fmt="gray",
+        bits_per_pixel=8,
+        input_params=["-xerror"],
+        output_params=[
+            "-vf",
+            "scale=160:90:flags=area+accurate_rnd+bitexact,format=yuv420p,extractplanes=y",
+            "-fps_mode",
+            "passthrough",
+            "-threads",
+            "4",
+        ],
+    )
+    meta = next(source)
+    assert meta["source_size"] == size
+    assert (meta["codec"], meta["audio_codec"]) == ("h264", "aac")
+    assert meta["fps"] == FPS
+    decoded = np.stack([np.frombuffer(frame, np.uint8) for frame in source])
+    luminance = decoded.mean(axis=1)
+    changes = np.abs(np.diff(decoded.astype(np.int16), axis=0)).mean(axis=1)
+    length = len(decoded) / FPS
+    assert abs(meta["duration"] - length) < 0.02
+    sound = decode_sound(path)
+    count = int(length * SAMPLES)
+    assert abs(len(sound) - count) <= 1024, (len(sound), count)
+    assert np.isfinite(sound).all() and np.max(np.abs(sound)) < 1.05
+    assert np.std(sound[:, 0] - sound[:, 1]) > 0.01
+    print(
+        label,
+        f"{len(decoded)} frames / {length:.3f}s",
+        size,
+        "stereo 48 kHz",
+        "peak",
+        round(float(np.max(np.abs(sound))), 4),
+    )
+    if opening:
+        assert len(decoded) == 300
+        assert np.min(luminance[4:]) > 12
+        assert np.all(changes > 0.02)
+        # Hard cuts should be visible at their scripted 60 Hz frame boundaries.
+        shots = changes[np.array([63, 134, 207, 254]) - 1]
+        print("  Mean luma change at the three cuts and the blast", shots.round(1))
+        assert np.all(shots > 8)
+        wave = RELEASE / "Cold Start - Hook.wav"
+        if wave.exists():
+            pcm, rate = sf.read(wave, always_2d=True)
+            assert rate == SAMPLES and pcm.shape == (count, 2)
+            corr = np.corrcoef(pcm.ravel(), sound[:count].ravel())[0, 1]
+            print("  Sample-aligned correlation to PCM", round(corr, 5))
+            assert corr > 0.97
+    else:
+        assert 19 <= length <= 24
+        assert np.min(luminance) > 10
+        assert np.mean(changes[: 18 * FPS] > 0.01) > 0.995
+        assert np.max(np.abs(sound[int(SAMPLES * 18) : int(SAMPLES * 20)])) > 0.2
+    return luminance
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser()
+    cli.add_argument("--opening-only", action="store_true")
+    args = cli.parse_args()
+    hd = evaluate("Hook 1080p", (1920, 1080), True)
+    ultra = evaluate("Hook 4K", (3840, 2160), True)
+    print("Maximum average luminance error across resolutions", round(abs(hd - ultra).max(), 3))
+    assert abs(hd - ultra).max() < 1
+    if not args.opening_only:
+        evaluate("Gameplay", (1920, 1080))

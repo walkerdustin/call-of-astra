@@ -1,0 +1,146 @@
+// Browser-side input choreography for a continuous gameplay capture.
+// Only controls enter Game.play. Pose, spread, impacts and score are simulated.
+import { idle } from '../src/input.ts'
+import { clamp, ease, mix, ramp } from '../src/math.ts'
+
+const timeline=[
+  // Seconds, wave, target, time spent panning, optional offset on the first pulse
+  [3.32,0,0,.894],[4.015,0,1,.492],[5.44,0,2,.87],
+  [7.871,1,1,.58,.39],[9.015,1,3,.62],[9.694,1,2,.48],[11.27,1,0,.76,-.331],
+  [13.682,2,1,.61],[14.372,2,2,.44],[15.693,2,3,.759],[16.423,2,4,.498,-.24],[18.05,2,0,.91],
+]
+const targets=timeline.map(([time,wave,slot,pan,offset=0])=>({time,wave,slot,pan,offset}))
+const between=(t,a,b)=>t>=a&&t<b
+const within=(t,intervals)=>intervals.some(([a,b])=>between(t,a,b))
+const turn=(from,to,u)=>from+Math.atan2(Math.sin(to-from),Math.cos(to-from))*u
+
+class Operator {
+  index=0
+  pivot=null
+  constructor(game){this.game=game}
+
+  controls(frame){
+    const t=frame/60
+    const c=idle()
+    const {player:p,drill}=this.game
+    if(drill.done)return c
+    const event=targets[this.index]
+    if(!event)throw Error('Trial did not finish')
+    const {slot,wave,time,pan,offset}=event
+    const action=drill.targets[slot]
+    const ready=wave===drill.wave&&action.visible
+    c.inspect=frame===28
+    c.reload=frame===350
+    c.ahead=+within(t,[[2.18,3.33],[11.8,12.475]])- +within(t,[[6.18,6.51],[10.64,11.31],[14.49,15.11]])
+    c.side=+within(t,[[4.26,5.25],[5.77,6.49],[9.55,10.43],[12.68,13.43],[15.22,15.96]])-
+           +within(t,[[3.47,4.14],[6.884,7.85],[8.46,9.331],[16.06,16.76]])
+    c.run=between(t,11.81,12.433)
+    c.crouch=between(t,8.85,9.55)
+    c.aim=within(t,[[2.879,4.267],[5.034,5.677],[8.615,10.073],[13.361,14.546],[15.332,16.716],[17.608,18.369]])
+    c.shoot=t>=time&&ready||within(t,[[7.871,8.163],[11.27,11.507],[16.423,16.583]])
+
+    let yaw=p.yaw,pitch=p.pitch
+    if(t<time-pan){
+      if(this.index===0){
+        yaw=.456*ramp(.231,1.85,t)-.157*ramp(1.94,2.77,t)
+        pitch=.042+.065*ramp(.48,1.763,t)-.102*ramp(1.82,2.69,t)
+      }else if(!ready&&t>targets[this.index-1].time+.27){
+        const amt=1-Math.exp(-1/60*2.85)
+        yaw=mix(p.yaw,wave===1?-.039:.086,amt)
+        pitch=mix(p.pitch,wave===1?.147:.118,amt)
+      }else {
+        yaw+=Math.sin(t*7.8)*.00063
+        pitch+=Math.cos(t*7.3)*.00052
+      }
+    }else if(ready){
+      if(!this.pivot)this.pivot={yaw,pitch,t}
+      const q=action.position
+      const d=q.clone().sub(this.game.stage.camera.position)
+      const dist=Math.hypot(d.x,d.z)
+      const u=clamp((t-this.pivot.t)/(time-this.pivot.t-.061))
+      const weight=ease(u)+.045*Math.sin(u*Math.PI)**2
+      const a=offset*(1-ramp(time,time+.257,t))+.048*Math.cos(t*9.169)
+      const swing=Math.sin(u*Math.PI)
+      yaw=turn(this.pivot.yaw,Math.atan2(-d.x,-d.z)+Math.atan2(a,dist),weight)
+      pitch=turn(this.pivot.pitch,Math.atan2(d.y,dist),weight)+.034*swing*(slot%2?1:-1)+.004*weight*Math.sin(13*t)
+      if(t>time+.571)throw Error('Could not clear wave '+wave+' target '+slot+' at '+t)
+    }
+    const factor=.0018*mix(1,.604,p.aim)
+    c.dx=Math.round((p.yaw-yaw)/factor)
+    c.dy=Math.round((p.pitch-pitch)/factor)
+    return c
+  }
+
+  update(){
+    if(this.game.drill.stats.kills>this.index){
+      this.index++
+      this.pivot=null
+    }
+  }
+}
+
+export class Take {
+  constructor(game,sound){
+    this.game=game
+    this.operator=new Operator(game)
+    const {stage,sound:mix}=game
+    if(sound){
+      const ctx=this.audio=new OfflineAudioContext(2,48000*24,48000)
+      mix.connect(ctx)
+      game.mix()
+    }
+    this.canvas=document.createElement('canvas')
+    this.canvas.width=innerWidth
+    this.canvas.height=innerHeight
+    this.g=this.canvas.getContext('2d',{alpha:false})
+    this.g.imageSmoothingQuality='high'
+    this.screen=stage.renderer.domElement
+    this.hud=document.querySelector('#hud')
+    this.state=[]
+    this.frame=0
+  }
+  async start(){
+    if(this.audio){
+      const pause=this.audio.suspend(0)
+      this.mix=this.audio.startRendering()
+      await pause
+    }
+    const g=this.game
+    g.menu.show(null)
+    g.director.reset()
+    g.time=0
+    g.start(false)
+  }
+  async next(capture){
+    const g=this.game
+    const i=this.frame++
+    if(this.audio&&i){
+      // Suspend at each frame boundary so that audio events use the Web Audio
+      // clock, independently of how long it takes to encode a frame of video.
+      const pause=this.audio.suspend(i/60)
+      await this.audio.resume()
+      await pause
+    }
+    const control=this.operator.controls(i)
+    g.play(1/60,control)
+    this.operator.update()
+    const s=g.drill.stats,p=g.player
+    if(i%30===0||control.shoot)this.state.push([i,s.shots,s.hits,s.kills,s.cores,...[p.position.x,p.position.z,p.yaw,p.pitch,p.aim].map(x=>+x.toFixed(2))])
+    if(g.mode==='report')return {done:true,stats:s,log:this.state}
+    if(!capture)return {}
+    this.g.drawImage(this.screen,0,0,this.canvas.width,this.canvas.height)
+    if(!this.hud.hidden)this.g.drawImage(this.hud,0,0,this.canvas.width,this.canvas.height)
+    const data=this.canvas.toDataURL(capture==='jpeg'?'image/jpeg':'image/png',.965)
+    return {image:data.slice(data.indexOf(',')+1)}
+  }
+  async sound(){
+    await this.audio.resume()
+    const stereo=await this.mix
+    const samples=new Float32Array(stereo.length*2)
+    for(let i=0;i<2;i++){
+      const ch=stereo.getChannelData(i)
+      for(let j=0;j<ch.length;j++)samples[j*2+i]=ch[j]
+    }
+    return new Uint8Array(samples.buffer).toBase64()
+  }
+}
