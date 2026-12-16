@@ -8,7 +8,7 @@ const clips=[
   'pulse0','pulse1','pulse2','pulse3','chip0','chip1','chip2','core','kill','burst','hit',
   'foot0','foot1','foot2','foot3','foot4','land','up','down','swap','empty','seal','ready','inspect',
   'lift','rotor','deck','intro','score','pa-complete','pa-last','pa-second',
-  'nav','accept','wave','clear','finish'
+  'nav','accept','wave','clear','finish','rupture0','rupture1'
 ] as const
 type Clip=typeof clips[number]
 type Voice={source:AudioBufferSourceNode,gain:GainNode,pan:StereoPannerNode}
@@ -34,6 +34,7 @@ export class Sound {
   private music?:Voice
   private lastStep=-1
   private lastFire=-1
+  private lastBurst=0
   private scoreLevel=0
   private musicLevel=.45
   private pa=true
@@ -204,7 +205,9 @@ export class Sound {
     const {d,pan}=position(this.player,hit.point)
     const volume=clamp(15/(d+8),.22,1)
     if(hit.killed){
-      this.play('burst',.531*volume,pan,randomRate(.137),.026)
+      const fragments=['burst','rupture0','rupture1'] as const
+      this.lastBurst=(this.lastBurst+1+Math.floor(Math.random()*2))%fragments.length
+      this.play(fragments[this.lastBurst],.56*volume,pan,randomRate(.111),.026)
       this.play('kill',.444,0,randomRate(.031),.038)
       if(hit.core)this.play('core',.271,0,1+Math.min(5,chain-1)*.059,.063)
     }else if(hit.drone){

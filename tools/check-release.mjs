@@ -25,7 +25,7 @@ async function check(page){
   assert.deepEqual(state.fonts,['loaded','loaded','loaded'])
   if(offline){
     assert.equal(state.network,0)
-    assert.ok(state.packaged>=44)
+    assert.equal(state.packaged,46)
   }
   await after(page,311)
   if(keep)await snapshot(page,label+'-title')

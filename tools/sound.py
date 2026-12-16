@@ -347,6 +347,37 @@ def trailer():
     print("Intro levels every 250ms (dBFS)",[round(20*np.log10(rms(c))) for c in np.split(y,20)])
 
 
+def rupture():
+    """Alternate Vesper breakups. A falling motor note trails a short air shock."""
+    rng.bit_generator.state = np.random.default_rng(31548).bit_generator.state
+    for i, size in enumerate((.865, 1.17)):
+        t = seconds(1.6)
+        air = color(t, 62, 187)*envelope(t, .003, .127*size)
+        air += .45*color(t, 132, 625)*envelope(t, .0011, .088)
+        air += .31*color(t, 771, 6463)*envelope(t, .001, .054)
+        air += .24*color(t, 318, 1131)*envelope(t, .005, .081, .085)
+        shock = thunk(t, 53*size, 287, .14) + .38*thunk(t, 133, 537, .07)
+        wind = .26*color(t, 41, 167)*envelope(t, .034, .299, .089)
+        body = np.tanh(air*1.07 + shock*1.44) + .69*low(shock, 122) + wind
+        stereo_hit = room(body, .49)
+        # One duct spins down closer to the listener.
+        whir = sine(118*size+1232*np.exp(-t/(.174*size)))
+        whir += .46*sine(151*size+2613*np.exp(-t/(.185*size)))
+        whir = whir*envelope(t, .074, .161)*(1+.43*tone(17*size,t))
+        place(stereo_hit, whir, .031, .234, .53 if i else -.49)
+        for k in range(33):
+            at = .032+rng.exponential(.179)
+            strength = (.23 if k%4 else .16)*np.exp(-at*2.7)
+            side = rng.uniform(-.88,.88)
+            tick = seconds(.25)
+            spark = color(tick, 2217, 9738)*envelope(tick,.0001,rng.uniform(.001,.008))
+            spark += .71*thunk(tick,rng.uniform(320,733),543,.013)
+            if k%3 == 0:
+                spark += .59*clink(tick,rng.uniform(661,2451),.037)
+            place(stereo_hit,spark,at,strength,side)
+        save('rupture'+str(i),stereo_hit,.929,.116,.71)
+
+
 def main():
     for i in range(4):
         pulse(i)
@@ -359,6 +390,7 @@ def main():
         voice(line)
     trailer()
     anthem()
+    rupture()
     print(f"{len(bank)} sounds at {RATE} Hz")
 
 

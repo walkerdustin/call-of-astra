@@ -81,7 +81,7 @@ const result=await inChrome(async page=>{
     duration:game.cinematic,zero:game.drill.stats.seconds,audio:game.sound.context.state,
     clips:game.sound.buffers.size,shots:game.drill.stats.shots,ammo:game.player.ammo
   }))
-  assert.deepEqual(first,{duration:5,zero:0,audio:'running',clips:37,shots:0,ammo:32})
+  assert.deepEqual(first,{duration:5,zero:0,audio:'running',clips:39,shots:0,ammo:32})
   await picture('start')
   await down()
   await wait(()=>game.player.aim>.36&&game.player.aim<1)
