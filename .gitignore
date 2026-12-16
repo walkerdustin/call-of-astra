@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.venv/
+.work/
+.DS_Store
+*.log
+__pycache__/
+.env
+.env.*
+playwright-report/
+test-results/
