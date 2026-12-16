@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { file } from './files.ts'
 import type { Anchor, Block } from './shared.ts'
 
 export interface AssetInfo {
@@ -11,7 +12,7 @@ export interface AssetInfo {
 export type Model = { meta: AssetInfo, parts: Record<string, T.BufferGeometry> }
 export type Textures = { mountain: T.Texture, concrete: T.Texture, noise: T.Texture, atlas: T.Texture }
 
-const path = (file:string) => import.meta.env.BASE_URL+'art/'+file
+const path = (name:string) => file('art/'+name)
 
 /** Decompress in the browser's streaming decoder, then use zero-copy typed views.
  *  tools/bake.py writes 32-byte interleaved vertices with a 4-byte aligned header.
