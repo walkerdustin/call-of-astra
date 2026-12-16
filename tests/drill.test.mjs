@@ -1,0 +1,225 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import { Spring } from '../src/math.ts'
+import { Player, reloadTime, interval, separate } from '../src/player.ts'
+import { Input, idle } from '../src/input.ts'
+import { Drill, droneHit, grade, accuracy, bonus } from '../src/drill.ts'
+import { capacity, room, rounds } from '../src/shared.ts'
+import { clock } from '../src/menu.ts'
+
+function close(x,y,e=1e-6){
+  assert.ok(Math.abs(x-y)<e,'Expected '+y+', got '+x)
+}
+
+test('recoil springs agree at different frame rates and settle at rest',()=>{
+  const fast=new Spring(1070,19),slow=new Spring(1070,19)
+  for(const s of [fast,slow])s.kick(.762)
+  for(let i=0;i<36;i++)fast.update(1/240)
+  for(let i=0;i<9;i++)slow.update(1/60)
+  close(fast.value,slow.value,1e-12)
+  close(fast.velocity,slow.velocity,1e-12)
+  close(fast.update(1),0)
+})
+
+test('short clicks are consumed exactly once, motion is relative, pause clears holds',()=>{
+  const input=new Input()
+  input.down('Mouse0');input.up('Mouse0')
+  input.motion(18,-2);input.motion(2,-3)
+  input.down('KeyW');input.down('Mouse2')
+  const s=input.sample()
+  assert.deepEqual(s,{...idle(),ahead:1,shoot:true,aim:true,dx:20,dy:-5})
+  assert.deepEqual(input.sample(),{...idle(),ahead:1,aim:true})
+  input.clear()
+  assert.deepEqual(input.sample(),idle())
+})
+
+test('aim uses the same timing and field of view across frame rates',()=>{
+  for(const hz of [30,60,90,120,165,240]){
+    const p=new Player([]),c=new T.PerspectiveCamera()
+    let last=0,n=0
+    while(p.aim<1&&n<hz){
+      p.tick(1/hz,{...idle(),aim:true})
+      assert.ok(p.aim>last)
+      last=p.aim;n++
+    }
+    assert.ok(n/hz>=.224&&n/hz<=.224+1/hz)
+    p.camera(c,n/hz)
+    close(c.fov,63*.667)
+    n=0
+    while(p.aim>0&&n<hz){p.tick(1/hz,idle());n++}
+    assert.ok(n/hz>=.181&&n/hz<=.181+1/hz)
+    p.camera(c,1);close(c.fov,63)
+  }
+})
+
+test('interrupting an inspection lowers it smoothly and keeps a buffered shot',()=>{
+  for(const hz of [60,144,240]){
+    const p=new Player([])
+    p.tick(1/hz,{...idle(),inspect:true})
+    for(let i=0;i<hz;i++)p.tick(1/hz,idle())
+    assert.equal(p.inspectionWeight,1)
+    p.tick(1/hz,{...idle(),shoot:true})
+    assert.ok(p.inspectionWeight>0&&p.inspectionWeight<1)
+    assert.equal(p.canFire,false)
+    let shots=0
+    for(let i=0;i<hz/2;i++){
+      p.tick(1/hz,idle())
+      if(p.canFire){p.fire(.5);shots++}
+    }
+    assert.equal(shots,1)
+    assert.equal(p.ammo,capacity-1)
+    assert.equal(p.inspect,0)
+  }
+})
+
+test('continuous fire has a stable cadence and auto-reloads on the audio markers',()=>{
+  for(const hz of [60,120,144,240]){
+    const p=new Player([]),events=[],fired=[]
+    p.event=e=>events.push(e)
+    for(let i=0;i<hz*5;i++){
+      p.tick(1/hz,{...idle(),shoot:fired.length<capacity})
+      if(p.canFire){p.fire(0);fired.push(i/hz)}
+    }
+    assert.equal(fired.length,capacity)
+    close(fired.at(-1),interval*(capacity-1),1/hz+.0001)
+    assert.deepEqual(events,['swap','empty','seal','ready'])
+    assert.equal(p.ammo,capacity)
+    assert.equal(p.reload,0)
+  }
+})
+
+test('reload blocks a held trigger, ignores repetition and returns control',()=>{
+  const p=new Player([])
+  p.tick(.01,{...idle(),reload:true})
+  assert.equal(p.reload,0)
+  p.ammo=1
+  for(let i=0;i<reloadTime*100-1;i++){
+    p.tick(.01,{...idle(),shoot:true,reload:true})
+    assert.equal(p.canFire,false)
+  }
+  p.tick(.011,{...idle(),shoot:true})
+  assert.equal(p.ammo,capacity)
+  assert.ok(p.canFire)
+})
+
+test('sliding and sprinting cannot tunnel through a narrow post or the room walls',()=>{
+  const block={x:0,z:5,w:1,d:.035,h:2}
+  const p=new Player([block])
+  for(let i=0;i<55;i++)p.tick(.083,{...idle(),ahead:1,run:true})
+  close(p.position.z,5+block.d/2+.321)
+  for(let i=0;i<77;i++)p.tick(.083,{...idle(),ahead:1,side:1,run:true})
+  assert.ok(p.position.x<room.halfWidth&&p.position.x>8)
+  assert.ok(p.position.z>-room.halfDepth&&p.position.z<-12)
+  const corner=new T.Vector3(.526,0,5.044)
+  separate(corner,block)
+  close(Math.hypot(corner.x-.5,corner.z-5.0175),.321)
+})
+
+test('jump has one takeoff and landing, and cannot double jump',()=>{
+  const p=new Player([]),events=[]
+  p.event=e=>events.push(e)
+  let peak=0
+  for(let i=0;i<100;i++){
+    p.tick(.01,{...idle(),jump:i===0||i===20})
+    peak=Math.max(peak,p.position.y)
+  }
+  assert.ok(peak>.57&&peak<.66)
+  assert.equal(p.position.y,0)
+  assert.deepEqual(events,['stride','land'])
+})
+
+test('iris, shell, banking rotor and clear space are distinct',()=>{
+  const root=new T.Object3D()
+  const ray=(x,y)=>new T.Ray(new T.Vector3(x,y,5),new T.Vector3(0,0,-1))
+  assert.ok(droneHit(ray(0,0),root).core)
+  assert.equal(droneHit(ray(.248,0),root).core,false)
+  assert.ok(droneHit(ray(.61,.04),root).distance<5)
+  root.rotation.z=Math.PI/2
+  assert.ok(droneHit(ray(0,.61),root).distance<5)
+  assert.equal(droneHit(ray(.61,0),root).distance,Infinity)
+  assert.equal(droneHit(ray(0,1.3),root).distance,Infinity)
+})
+
+function range(wallZ=-12){
+  const panel=new T.BoxGeometry(15,9,.21).translate(0,2,wallZ)
+  const markers={eye:[0,0,.341],port:[-.302,.043,-.042],starboard:[.302,.043,-.042],portFan:[-.613,.068,-.057],starboardFan:[.613,.068,-.057]}
+  const drone={parts:{},meta:{nodes:markers}}
+  const stage={
+    world:new T.Scene(),
+    surface:()=>new T.ShaderMaterial({uniforms:{charge:{value:1},damage:{value:0},lid:{value:0}}})
+  }
+  const events=[]
+  const drill=new Drill(stage,{parts:{hangar:panel}},drone,e=>events.push(e))
+  const cam=new T.PerspectiveCamera(),p=new Player([])
+  p.camera(cam,0)
+  drill.reset();drill.tick(.016,.016,cam,false)
+  return {p,drill,cam,events}
+}
+
+test('solid scenery blocks hits, and floor impacts land at height zero',()=>{
+  const {p,drill,cam}=range(5)
+  const contact=drill.shoot(cam,p)
+  assert.equal(contact.drone,null)
+  close(contact.point.z,5.105)
+  assert.equal(drill.stats.kills,0)
+  const floor=drill.cast(new T.Ray(cam.position.clone(),new T.Vector3(0,-1,0)))
+  close(floor.point.y,0)
+  assert.equal(floor.normal.y,1)
+})
+
+test('clock waits for movement, body hits take two pulses, a miss resets the chain',()=>{
+  const {p,drill,cam}=range()
+  for(let i=0;i<64;i++)drill.tick(.016,1+i*.016,cam,false)
+  assert.equal(drill.stats.seconds,0)
+  drill.tick(.01,2.1,cam,true)
+  close(drill.stats.seconds,.01)
+  p.aim=1
+  const pod=drill.targets[0]
+  cam.lookAt(pod.position.clone().add(new T.Vector3(.59,0,0)))
+  assert.equal(drill.shoot(cam,p).killed,false)
+  assert.equal(pod.health,1)
+  assert.equal(drill.shoot(cam,p).killed,true)
+  assert.equal(drill.stats.score,100)
+  assert.equal(drill.stats.chain,1)
+  cam.lookAt(0,8,2)
+  assert.equal(drill.shoot(cam,p).drone,null)
+  assert.equal(drill.stats.chain,0)
+  assert.equal(accuracy(drill.stats),67)
+})
+
+test('three waves deliver a single completion, award bonuses once and reset cleanly',()=>{
+  const {p,drill,cam,events}=range()
+  p.aim=1
+  let t=0,subtotal=0
+  const tick=()=>drill.tick(.01,t+=.01,cam,true)
+  for(const n of rounds){
+    while(drill.intermission>0||drill.waveAge<2.228)tick()
+    assert.equal(drill.remaining,n)
+    for(const target of drill.targets.slice(0,n)){
+      cam.lookAt(target.position)
+      const hit=drill.shoot(cam,p)
+      assert.ok(hit.core&&hit.killed)
+      subtotal+=hit.score
+    }
+  }
+  assert.equal(drill.done,true)
+  assert.equal(drill.stats.kills,12)
+  assert.equal(drill.stats.score,subtotal+bonus(drill.stats))
+  assert.equal(grade(drill.stats),'S')
+  const final={...drill.stats}
+  tick();tick()
+  assert.deepEqual(drill.stats,final)
+  assert.deepEqual(events.filter(e=>e!=='lift'),['activate','clear','wave','clear','wave','finish'])
+  drill.reset()
+  assert.equal(drill.armed,false)
+  assert.equal(drill.stats.score,0)
+  assert.equal(drill.remaining,3)
+})
+
+test('timer rounds down consistently at minute boundaries',()=>{
+  assert.equal(clock(0,true),'00:00.0')
+  assert.equal(clock(59.999,true),'00:59.9')
+  assert.equal(clock(60.05,true),'01:00.0')
+  assert.equal(clock(121.26,true),'02:01.2')
+})

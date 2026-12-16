@@ -31,6 +31,7 @@ export class Player {
   pitch=.042
   aim=0
   aimT=0
+  private aimVelocity=0
   sprint=0
   crouch=0
   stride=0
@@ -39,17 +40,22 @@ export class Player {
   speed=0
   swayX=0
   swayY=0
+  private turnX=0
+  private turnY=0
   strafe=0
   climb=0
   yawImpulse=new Spring(1350,20)
   pitchImpulse=new Spring(1070,19)
   impact=new Spring(1180,17)
   jumpSpring=new Spring(357,11)
+  heel=new Spring(977,17.42)
   kick=new Spring(1480,26)
   twist=new Spring(1050,18)
   ammo=capacity
   reload=0
   inspect=0
+  private lowering=0
+  get inspectionWeight(){return this.inspect?1-ease(this.lowering):0}
   cooldown=0
   muzzle=0
   spread=0
@@ -70,35 +76,45 @@ export class Player {
     this.yaw=0;this.pitch=.042
     this.aim=this.aimT=this.sprint=this.crouch=this.stride=this.walking=this.lastStep=0
     this.speed=this.swayX=this.swayY=this.strafe=this.climb=0
+    this.turnX=this.turnY=this.aimVelocity=this.lowering=0
     this.ammo=capacity;this.reload=this.inspect=this.cooldown=this.muzzle=this.spread=0
     this.trigger=this.aiming=this.canFire=this.moved=false
     this.clicks=0
-    for(const spring of [this.yawImpulse,this.pitchImpulse,this.impact,this.jumpSpring,this.kick,this.twist])spring.reset()
+    for(const spring of [this.yawImpulse,this.pitchImpulse,this.impact,this.jumpSpring,this.heel,this.kick,this.twist])spring.reset()
   }
   tick(dt:number,c:Controls,sensitivity=1){
     this.yawImpulse.update(dt);this.pitchImpulse.update(dt);this.kick.update(dt)
-    this.twist.update(dt);this.impact.update(dt);this.jumpSpring.update(dt)
+    this.twist.update(dt);this.impact.update(dt);this.jumpSpring.update(dt);this.heel.update(dt)
     const factor=.0018*sensitivity*mix(1,.604,this.aim)
     const dx=c.dx*factor,dy=c.dy*factor
     this.yaw-=dx
     this.pitch=clamp(this.pitch-dy,-1.491,1.491)
-    this.swayX=clamp(damp(this.swayX,0,11.38,dt)+dx*.522,-.083,.083)
-    this.swayY=clamp(damp(this.swayY,0,11.38,dt)+dy*.472,-.072,.072)
+    // Give the hands a little mass while the camera responds immediately.
+    this.turnX=clamp(damp(this.turnX,0,11.38,dt)+dx*.55,-.094,.094)
+    this.turnY=clamp(damp(this.turnY,0,11.38,dt)+dy*.49,-.083,.083)
+    this.swayX=damp(this.swayX,this.turnX,51.2,dt)
+    this.swayY=damp(this.swayY,this.turnY,51.2,dt)
     this.cooldown=this.cooldown>0?this.cooldown-dt:0
     this.muzzle=Math.max(0,this.muzzle-dt)
     this.spread=damp(this.spread,0,6.32,dt)
     this.clicks=c.shoot&&!this.trigger?.118:Math.max(this.clicks-dt,0)
     this.trigger=c.shoot
-    if(c.inspect&&this.reload===0&&!c.shoot&&!c.aim){
+    if(this.inspect){
+      const interrupt=c.shoot||c.aim||c.reload||c.run||c.inspect
+      if(this.lowering||interrupt){
+        // Keep the exact hand pose at the interruption and ease it back
+        // while the player transitions to the requested action.
+        this.lowering=clamp(this.lowering+dt/.123)
+        if(this.lowering===1)this.inspect=this.lowering=0
+      }else{
+        this.inspect+=dt
+        if(this.inspect>=inspectTime)this.inspect=0
+      }
+    }else if(c.inspect&&!this.reload&&!c.shoot&&!c.aim&&!c.run&&!c.reload&&this.ammo){
       this.inspect=.001
       this.event('inspect')
     }
-    if(this.inspect){
-      this.inspect+=dt
-      if(this.inspect>=inspectTime||c.shoot||c.aim||c.reload||c.run)this.inspect=0
-    }
     if(!this.reload&&(c.reload&&this.ammo<capacity||!this.ammo&&this.cooldown<=0)){
-      this.inspect=0
       this.reload=.0001
     }
     if(this.reload){
@@ -114,13 +130,15 @@ export class Player {
     const aiming=c.aim&&this.reload===0
     if(aiming!==this.aiming)this.event(aiming?'up':'down')
     this.aiming=aiming
-    this.aimT=clamp(this.aimT+dt*(aiming?1/.224:-1/.181))
+    const rate=aiming?1/.224:-1/.181
+    this.aimVelocity=this.aimT===0||this.aimT===1?rate:damp(this.aimVelocity,rate,48.68,dt)
+    this.aimT=clamp(this.aimT+dt*this.aimVelocity)
     this.aim=ease(this.aimT)
-    const sprinting=c.run&&c.ahead>0&&!c.crouch&&!c.aim&&!c.shoot&&!this.clicks&&!this.reload&&!this.inspect&&this.cooldown<.006
+    const sprinting=c.run&&c.ahead>0&&!c.crouch&&!c.aim&&!c.shoot&&!this.clicks&&!this.reload&&this.cooldown<.006
     this.sprint=damp(this.sprint,+sprinting,sprinting?11.2:18.9,dt)
     this.crouch=damp(this.crouch,+c.crouch,14.7,dt)
     this.move(dt,c)
-    this.canFire=(c.shoot||this.clicks>0)&&this.ammo>0&&!this.reload&&this.cooldown<=0&&this.sprint<.32
+    this.canFire=(c.shoot||this.clicks>0)&&this.ammo>0&&!this.reload&&this.cooldown<=0&&this.sprint<.32&&this.inspectionWeight<.11
     this.moved=!!(c.shoot||c.ahead||c.side||c.jump)
   }
   private move(dt:number,c:Controls){
@@ -159,6 +177,7 @@ export class Player {
     this.stride+=(1.432+this.speed*.218)*Math.PI*dt*clamp(this.speed*1.15)*(air?.087:1)
     const foot=Math.floor((this.stride+.612)/Math.PI)
     if(foot!==this.lastStep&&this.walking>.27){
+      this.heel.kick(-.182-.129*this.sprint)
       this.event(this.sprint>.54?'stride':'step')
       this.lastStep=foot
     }
@@ -179,14 +198,15 @@ export class Player {
     const amp=this.walking*(1-.634*this.aim)*intensity
     const roll=-(this.strafe*.0139+Math.sin(this.stride)*.0046*amp)*(1-this.aim*.848)
     const swing=.022*amp*Math.sin(this.stride)
-    const bob=-.024*amp*Math.cos(this.stride*2)+this.jumpSpring.value
+    const bob=amp*(-.02*Math.cos(this.stride*2)+this.heel.value)+this.jumpSpring.value
     const fire=bell(this.muzzle,.079,.014)
     camera.position.copy(this.position)
     camera.position.x+=swing*Math.cos(this.yaw)
     camera.position.z-=swing*Math.sin(this.yaw)
     camera.position.y+=1.67-.564*this.crouch+bob+.0036*Math.sin(t*1.997)*(1-this.aim)
     camera.rotation.set(this.pitch+this.pitchImpulse.value+this.impact.value+.0019*fire,this.yaw+this.yawImpulse.value,roll,'YXZ')
-    const fov=mix(field+this.sprint*4.113,field*.667,this.aim)
+    const focus=ease(clamp((this.aimT-.028)/.972))
+    const fov=mix(field+this.sprint*4.113,field*.667,focus)
     if(Math.abs(camera.fov-fov)>.0001){
       camera.fov=fov
       camera.updateProjectionMatrix()

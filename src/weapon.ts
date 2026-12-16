@@ -27,7 +27,7 @@ function readout(screen:T.CanvasTexture) {
 }
 function sight(stage:Stage){
   return new T.ShaderMaterial({
-    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    transparent:true,depthWrite:false,
     uniforms:{optic:stage.shared.optic},vertexShader:flatVertex,
     fragmentShader:`
       uniform float optic;
@@ -36,12 +36,17 @@ function sight(stage:Stage){
         vec2 p=(vUv-.5)*2.;
         float d=length(p);
         float px=fwidth(d);
-        float dotMask=1.-smoothstep(.069-px,.069+px,d);
-        float circle=(1.-smoothstep(.018,.018+px,abs(d-.468)))*smoothstep(.087,.15,min(abs(p.x),abs(p.y)));
-        float halo=exp(-d*d*53.)*.36;
-        float tick=(1.-smoothstep(.009,.009+px,min(abs(p.x),abs(p.y))))*smoothstep(.543,.58,d)*(1.-smoothstep(.822,.877,d))*step(p.y,.1);
-        vec3 c=vec3(3.94,.07,.009)*(dotMask+circle*.652+halo+tick*.82)+vec3(1.,.542,.21)*dotMask*dotMask;
-        gl_FragColor=vec4(c,smoothstep(.72,.975,optic));
+        float dotMask=1.-smoothstep(.049-px*.51,.049+px*.54,d);
+        float rim=1.-smoothstep(.092,.092+px,d);
+        float gap=min(abs(p.x),abs(p.y));
+        float circle=(1.-smoothstep(.009,.009+px*.74,abs(d-.438)))*smoothstep(.084,.137,gap);
+        float tick=(1.-smoothstep(.008,.008+px*.84,gap))*smoothstep(.527,.566,d)*(1.-smoothstep(.772,.841,d))*step(p.y,.1);
+        float ink=max(circle,tick);
+        float halo=exp(-d*d*52.);
+        vec3 color=mix(vec3(.002,.012,.017),vec3(.113,2.38,2.88),ink);
+        color+=vec3(.012,.068,.084)*halo+vec3(1.14,3.98,4.924)*dotMask;
+        float alpha=max(max(ink*.881,dotMask),rim*.876+halo*.072);
+        gl_FragColor=vec4(color,smoothstep(.72,.975,optic)*alpha);
       }`
   })
 }
@@ -55,6 +60,11 @@ export class Weapon {
   private display=document.createElement('canvas')
   private digits=new T.CanvasTexture(this.display)
   private shown=-1
+  private wrist=new T.Group()
+  private forearm=new T.Vector3()
+  private elbow=new T.Vector3()
+  private inverse=new T.Quaternion()
+  private neutral=new T.Quaternion()
   constructor(stage:Stage,asset:Model){
     const material=stage.surface('gun')
     for(const [name,geo] of Object.entries(asset.parts)){
@@ -63,7 +73,13 @@ export class Weapon {
       this.parts[name]=piece
       this.root.add(piece)
     }
-    this.pulse.fromArray(asset.meta.nodes.pulse)
+    const nodes=asset.meta.nodes
+    this.wrist.position.fromArray(nodes.wrist)
+    this.forearm.fromArray(nodes.elbow).sub(this.wrist.position).normalize()
+    this.parts.sleeve.position.copy(this.wrist.position).negate()
+    this.parts.support.add(this.wrist)
+    this.wrist.add(this.parts.sleeve)
+    this.pulse.fromArray(nodes.pulse)
     const dot=new T.Mesh(new T.PlaneGeometry(.021,.021),sight(stage))
     dot.position.set(0,0,-.3);dot.renderOrder=5
     this.mount.add(dot)
@@ -100,20 +116,21 @@ export class Weapon {
     const run=p.sprint*k
     const breath=Math.sin(1.997*t+.765)
     const roll=Math.sin(stride)
-    const rise=Math.cos(stride*2-.373)
+    const rise=Math.cos(stride*2-.373)+.078*Math.sin(stride+.14)
     const amp=walking*relaxed*intensity
     const fire=bell(p.muzzle,.079,.014)
     const drop=1-equip
     const a=aim*k*4
     let x=.147*k+(.0088+.018*run)*roll*amp+.0021*breath*k
-    let y=-.055*k-(.0092+.017*run)*rise*amp+.0037*breath*relaxed
+    let y=-.0528*k-(.0085+.013*run)*rise*amp+.00354*breath*relaxed
+    y+=p.heel.value*.713*amp
     let z=-.36+.052*aim+.00415*amp*Math.sin(stride*2)
-    let pitch=.055*k-.014*rise*amp-.019*strafe*k
+    let pitch=.055*k-.013*rise*amp-.019*strafe*k+p.heel.value*.772*amp
     let yaw=.153*k+roll*.014*amp
     let bank=-.043*k+.024*roll*amp
     // The operator leans across the optical axis, with a small settling arc.
     x-=a*.011+run*(.105-.015*roll)
-    y+=a*.007-run*(.092+.021*Math.sin(stride))
+    y+=a*.007-run*(.086+.018*Math.sin(stride))
     z-=a*.014+run*.045
     yaw+=run*.247-a*.015
     pitch+=a*.022-run*(.267+.044*rise)
@@ -131,10 +148,12 @@ export class Weapon {
     yaw+=twist.value*.59
     bank+=twist.value*.77
     x+=twist.value*.225
+    let armFollow=.102+.217*amp+.152*run
     if(p.inspect){
       const seconds=p.inspect
-      const lift=ramp(0,.429,seconds)*(1-ramp(1.93,2.48,seconds))
-      const turn=ramp(.211,1.219,seconds)*(1-ramp(1.42,2.066,seconds))
+      const lift=ramp(0,.429,seconds)*(1-ramp(1.93,2.48,seconds))*p.inspectionWeight
+      const turn=ramp(.211,1.219,seconds)*(1-ramp(1.42,2.066,seconds))*p.inspectionWeight
+      armFollow+=lift*.691
       x-=.022*lift+.014*turn
       y+=.043*lift+.038*turn
       z-=.099*lift+.038*turn
@@ -145,6 +164,7 @@ export class Weapon {
     const r=p.reload
     if(r>0){
       const lift=ramp(0,.313,r)*(1-ramp(1.12,1.52,r))
+      armFollow+=lift*.831
       const out=ramp(.373,.662,r),back=ramp(.741,1.024,r)
       const release=bell(r,.44,.093),click=bell(r,1.016,.052)
       x+=.027*lift+.018*release-.019*click
@@ -170,9 +190,22 @@ export class Weapon {
     }
     this.parts.sled.position.z=kick.value*.517+fire*.016
     this.cellPose(r)
+    this.poseArm(armFollow)
     this.counter(p.ammo)
     this.root.updateWorldMatrix(true,false)
     this.tip.copy(this.pulse).applyMatrix4(this.root.matrixWorld)
+  }
+  private poseArm(weight:number){
+    // Solve the swinging cuff in the hand's local space. The fingers keep
+    // contact with the prop, while the elbow follows the operator's shoulder.
+    const hand=this.parts.support
+    const direction=this.elbow.set(-.269,-.342,-.213)
+      .sub(this.root.position).applyQuaternion(this.inverse.copy(this.root.quaternion).invert())
+      .sub(hand.position).applyQuaternion(this.inverse.copy(hand.quaternion).invert())
+      .sub(this.wrist.position).normalize()
+    const rotation=this.wrist.quaternion.setFromUnitVectors(this.forearm,direction)
+    const total=rotation.angleTo(this.neutral)
+    rotation.slerp(this.neutral,1-Math.min(1,weight,.667/Math.max(.001,total)))
   }
   private cellPose(t:number){
     const support=this.parts.support, cell=this.parts.cell

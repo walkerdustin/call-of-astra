@@ -7,7 +7,11 @@ import { inChrome, after, snapshot } from './chrome.mjs'
 
 const keep=process.argv.includes('--pictures')
 const result=await inChrome(async page=>{
-  const picture=async name=>{if(keep)await snapshot(page,'test-'+name)}
+  const picture=async name=>{
+    if(!keep)return
+    if(['pause','controls'].includes(name))await after(page,294)
+    await snapshot(page,'test-'+name)
+  }
   const get=func=>page.evaluate(func)
   const wait=(func,timeout=5000)=>page.waitForFunction(func,undefined,{timeout})
   const press=key=>page.keyboard.press(key)
@@ -209,3 +213,16 @@ const result=await inChrome(async page=>{
 })
 await writeFile('.work/playtest.json',JSON.stringify(result,null,2))
 console.log(result)
+
+// Exit before the queued DOM event has necessarily run. Keep each burst
+// below the browser's rate limit on repeated pointer lock requests.
+await inChrome(async page=>{
+  await page.locator('#quick').click()
+  for(let i=0;i<8;i++){
+    await page.waitForFunction(()=>!!document.pointerLockElement)
+    await page.evaluate(()=>document.exitPointerLock())
+    await page.waitForFunction(()=>game.menu.view==='pause'&&game.sound.context.state==='suspended')
+    if(i<7)await page.keyboard.press('Enter')
+  }
+  console.log('Eight immediate mouse-release cycles paused correctly')
+},{width:1280,height:720})

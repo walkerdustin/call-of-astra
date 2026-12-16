@@ -160,6 +160,9 @@ function right(b) {
   sweep(b,ochre,[[45,-183,115,23],[6,-169,124,23],[-22,-164,108,20],[-40,-162,87,17],[-42,-155,66,14],[-35,-155,54,6]],28,19,[0,1,0],.452)
 }
 export function operator(b) {
-  b.piece('support',()=>{glove(b);wrist(b)})
+  b.node('wrist',[-101,-171,-198])
+  b.node('elbow',[-377,-272,73])
+  b.piece('support',()=>glove(b))
+  b.piece('sleeve',()=>wrist(b))
   b.piece('primary',()=>right(b))
 }

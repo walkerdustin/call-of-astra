@@ -37,6 +37,7 @@ export class Game {
   private pendingSize=false
   private hasLock=false
   private free=false
+  private captureTicket=0
   private equip=0
   private motion={x:0,y:0,dx:0,dy:0}
   private panel=el('hud') as HTMLCanvasElement
@@ -151,26 +152,43 @@ export class Game {
     this.mix()
   }
   private release(){
+    this.captureTicket++
     this.free=false
     this.hasLock=false
     if(document.pointerLockElement)document.exitPointerLock()
   }
+  private lockChanged(){
+    if(document.pointerLockElement){
+      if(this.menu.view){this.release();return}
+      this.hasLock=true;this.free=false
+      el('notice').hidden=true
+    }else if(this.hasLock){
+      this.hasLock=false
+      this.pause()
+    }
+  }
   private async capture(){
     const surface=this.stage.renderer.domElement
-    this.free=false
-    if(document.pointerLockElement===surface){
-      this.hasLock=true
-      return
-    }
+    const ticket=++this.captureTicket
     try{
-      await surface.requestPointerLock({unadjustedMovement:true})
-    }catch(error){
-      if(this.menu.view)return
-      if(error instanceof DOMException&&error.name==='NotSupportedError'){
-        try{await surface.requestPointerLock();return}catch{ /* locked-down embed */ }
+      if(document.pointerLockElement!==surface){
+        try{
+          await surface.requestPointerLock({unadjustedMovement:true})
+        }catch(error){
+          if(ticket!==this.captureTicket)return
+          if(!(error instanceof DOMException&&error.name==='NotSupportedError'))throw error
+          await surface.requestPointerLock()
+        }
       }
+      if(ticket!==this.captureTicket)return
+      // The promise can settle before the queued change event. Record the
+      // grant here too, so even an immediate loss of capture pauses play.
+      this.hasLock=true
+      this.lockChanged()
+    }catch{
+      if(ticket!==this.captureTicket)return
       this.free=true
-      notice('Click the view to capture your mouse. Press P to pause.',2900)
+      notice('Mouse released. Click the view to retry capture or press P to pause.',2900)
     }
   }
   private key(e:KeyboardEvent){
@@ -217,22 +235,12 @@ export class Game {
     window.addEventListener('keyup',e=>this.input.up(e.code))
     window.addEventListener('blur',()=>this.pause())
     document.addEventListener('visibilitychange',()=>{if(document.hidden)this.pause()})
-    document.addEventListener('pointerlockchange',()=>{
-      if(document.pointerLockElement){
-        if(this.menu.view){this.release();return}
-        this.hasLock=true;this.free=false
-        el('notice').hidden=true
-        this.input.clear()
-      }else if(this.hasLock){
-        this.hasLock=false
-        this.pause()
-      }
-    })
+    document.addEventListener('pointerlockchange',()=>this.lockChanged())
     document.addEventListener('contextmenu',e=>{if(!this.menu.view)e.preventDefault()})
     document.addEventListener('mousedown',e=>{
       if(this.menu.view)return
       e.preventDefault()
-      if(this.free){this.capture();return}
+      if(this.free)void this.capture()
       if(this.mode==='play')this.input.down('Mouse'+e.button)
     })
     document.addEventListener('mouseup',e=>this.input.up('Mouse'+e.button))
