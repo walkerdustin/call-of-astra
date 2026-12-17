@@ -9,18 +9,19 @@ export const ffmpeg =
     windowsHide: true,
   }).trim()
 
-export const color = [
-  '-pix_fmt',
-  'yuv420p',
+// Write Rec. 709 into both MP4 and the H.264 sequence headers. Some
+// encoders carry only the matrix when their source is a sequence of PNGs.
+export const transfer = [
+  '-bsf:v',
+  'h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1',
   '-colorspace',
   'bt709',
   '-color_primaries',
   'bt709',
   '-color_trc',
   'bt709',
-  '-movflags',
-  '+faststart',
 ]
+export const color = ['-pix_fmt', 'yuv420p', ...transfer, '-movflags', '+faststart']
 export function encode(args) {
   const child = spawn(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', ...args], {
     stdio: ['pipe', 'ignore', 'inherit'],

@@ -20,7 +20,7 @@ def decode_sound(path):
     return np.frombuffer(raw, "<f4").reshape(-1, 2)
 
 
-def evaluate(label, size, opening=False):
+def evaluate(label, size, opening=False, trailer=False):
     path = RELEASE / f"Cold Start - {label}.mp4"
     source = ff.read_frames(
         str(path),
@@ -39,6 +39,7 @@ def evaluate(label, size, opening=False):
     meta = next(source)
     assert meta["source_size"] == size
     assert (meta["codec"], meta["audio_codec"]) == ("h264", "aac")
+    assert "bt709," in meta["pix_fmt"], meta["pix_fmt"]
     assert meta["fps"] == FPS
     decoded = np.stack([np.frombuffer(frame, np.uint8) for frame in source])
     luminance = decoded.mean(axis=1)
@@ -73,8 +74,24 @@ def evaluate(label, size, opening=False):
             corr = np.corrcoef(pcm.ravel(), sound[:count].ravel())[0, 1]
             print("  Sample-aligned correlation to PCM", round(corr, 5))
             assert corr > 0.97
+    elif trailer:
+        assert len(decoded) == 1200
+        assert changes[299] < 5, "Jump at the end of the opening"
+        assert changes[1049] > 20, "Title did not land on the last beat"
+        assert np.min(luminance[4:1049]) > 12
+        assert np.all(changes[300:1049] > 0.01)
+        assert np.max(luminance[1180:]) < np.mean(luminance[1120:1150])
+        assert np.max(np.abs(sound[-2400:])) < 0.12
+        master = Path(".work/uhd-mix.wav")
+        if master.exists():
+            pcm, rate = sf.read(master, always_2d=True)
+            assert rate == SAMPLES and pcm.shape == (count, 2)
+            corr = np.corrcoef(pcm.ravel(), sound[:count].ravel())[0, 1]
+            print("  Sample-aligned correlation to trailer mix", round(corr, 5))
+            assert corr > 0.97
+        print("  Mean luma change at handoff and title", changes[[299, 1049]].round(2))
     else:
-        assert 19 <= length <= 24
+        assert len(decoded) == 1305
         assert np.min(luminance) > 10
         assert np.mean(changes[: 18 * FPS] > 0.01) > 0.995
         assert np.max(np.abs(sound[int(SAMPLES * 18) : int(SAMPLES * 20)])) > 0.2
@@ -91,3 +108,8 @@ if __name__ == "__main__":
     assert abs(hd - ultra).max() < 1
     if not args.opening_only:
         evaluate("Gameplay", (1920, 1080))
+        thd = evaluate("Trailer 1080p", (1920, 1080), trailer=True)
+        tuhd = evaluate("Trailer 4K", (3840, 2160), trailer=True)
+        assert np.array_equal(ultra, tuhd[:300]), "Opening has changed"
+        print("Maximum average luminance error across trailer resolutions", round(abs(thd - tuhd).max(), 3))
+        assert abs(thd - tuhd).max() < 1

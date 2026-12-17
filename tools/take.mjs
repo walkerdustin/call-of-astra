@@ -18,28 +18,19 @@ const timeline = [
   [16.423, 2, 4, 0.498, -0.24],
   [18.05, 2, 0, 0.91],
 ]
-const targets = timeline.map(([time, wave, slot, pan, offset = 0]) => ({ time, wave, slot, pan, offset }))
 const between = (t, a, b) => t >= a && t < b
 const within = (t, intervals) => intervals.some(([a, b]) => between(t, a, b))
 const turn = (from, to, u) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * u
 
-class Operator {
+export class Operator {
   index = 0
   pivot = null
-  constructor(game) {
+  constructor(game, track = timeline) {
     this.game = game
+    this.targets = track.map(([time, wave, slot, pan, offset = 0]) => ({ time, wave, slot, pan, offset }))
   }
 
-  controls(frame) {
-    const t = frame / 60
-    const c = idle()
-    const { player: p, drill } = this.game
-    if (drill.done) return c
-    const event = targets[this.index]
-    if (!event) throw Error('Trial did not finish')
-    const { slot, wave, time, pan, offset } = event
-    const action = drill.targets[slot]
-    const ready = wave === drill.wave && action.visible
+  move(c, frame, t) {
     c.inspect = frame === 28
     c.reload = frame === 350
     c.ahead =
@@ -76,21 +67,40 @@ class Operator {
       [15.332, 16.716],
       [17.608, 18.369],
     ])
-    c.shoot =
-      (t >= time && ready) ||
-      within(t, [
-        [7.871, 8.163],
-        [11.27, 11.507],
-        [16.423, 16.583],
-      ])
+    c.shoot = within(t, [
+      [7.871, 8.163],
+      [11.27, 11.507],
+      [16.423, 16.583],
+    ])
+  }
 
+  entry(t) {
+    return [
+      0.456 * ramp(0.231, 1.85, t) - 0.157 * ramp(1.94, 2.77, t),
+      0.042 + 0.065 * ramp(0.48, 1.763, t) - 0.102 * ramp(1.82, 2.69, t),
+    ]
+  }
+
+  controls(frame) {
+    const t = frame / 60
+    const c = idle()
+    const { player: p, drill } = this.game
+    if (drill.done) return c
+    const event = this.targets[this.index]
+    if (!event) throw Error('Trial did not finish')
+    const { slot, wave, time, pan, offset } = event
+    const action = drill.targets[slot]
+    const ready = wave === drill.wave && action.visible
+    this.move(c, frame, t)
+    c.shoot ||= t >= time && ready
     let yaw = p.yaw,
       pitch = p.pitch
     if (t < time - pan) {
       if (this.index === 0) {
-        yaw = 0.456 * ramp(0.231, 1.85, t) - 0.157 * ramp(1.94, 2.77, t)
-        pitch = 0.042 + 0.065 * ramp(0.48, 1.763, t) - 0.102 * ramp(1.82, 2.69, t)
-      } else if (!ready && t > targets[this.index - 1].time + 0.27) {
+        const [x, y] = this.entry(t)
+        yaw = x
+        pitch = y
+      } else if (!ready && t > this.targets[this.index - 1].time + 0.27) {
         const amt = 1 - Math.exp((-1 / 60) * 2.85)
         yaw = mix(p.yaw, wave === 1 ? -0.039 : 0.086, amt)
         pitch = mix(p.pitch, wave === 1 ? 0.147 : 0.118, amt)
@@ -129,9 +139,9 @@ class Operator {
 }
 
 export class Take {
-  constructor(game, sound) {
+  constructor(game, sound, operator = new Operator(game)) {
     this.game = game
-    this.operator = new Operator(game)
+    this.operator = operator
     const { stage, sound: mix } = game
     if (sound) {
       const ctx = (this.audio = new OfflineAudioContext(2, 48000 * 24, 48000))
@@ -148,7 +158,7 @@ export class Take {
     this.state = []
     this.frame = 0
   }
-  async start() {
+  async start(continuation = false) {
     if (this.audio) {
       const pause = this.audio.suspend(0)
       this.mix = this.audio.startRendering()
@@ -158,11 +168,13 @@ export class Take {
     g.menu.show(null)
     g.director.reset()
     g.time = 0
-    g.start(false)
+    if (continuation) {
+      // Preserve the drone fragments and simulation clock across the cut.
+      for (let i = 0; i <= 300; i++) g.time = g.director.frame(i / 60)
+    }
+    g.start(continuation)
   }
-  async next(capture) {
-    const g = this.game
-    const i = this.frame++
+  async audioFrame(i) {
     if (this.audio && i) {
       // Suspend at each frame boundary so that audio events use the Web Audio
       // clock, independently of how long it takes to encode a frame of video.
@@ -170,6 +182,11 @@ export class Take {
       await this.audio.resume()
       await pause
     }
+  }
+  async next(capture) {
+    const g = this.game
+    const i = this.frame++
+    await this.audioFrame(i)
     const control = this.operator.controls(i)
     g.play(1 / 60, control)
     this.operator.update()
