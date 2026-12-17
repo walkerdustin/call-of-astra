@@ -1,8 +1,25 @@
 // Black-box tests of the shipped versions. No developer-mode window hooks.
 import assert from 'node:assert/strict'
+import { readFile, readdir } from 'node:fs/promises'
+import { relative, join, sep } from 'node:path'
+import { unzipSync } from 'three/examples/jsm/libs/fflate.module.js'
 import { inChrome, after, snapshot } from './chrome.mjs'
 
 const keep = process.argv.includes('--pictures')
+async function checkArchive() {
+  const zip = unzipSync(await readFile('release/Cold Start - Web.zip'))
+  const entries = await readdir('dist', { recursive: true, withFileTypes: true })
+  const paths = entries
+    .filter(e => e.isFile())
+    .map(e => relative('dist', join(e.parentPath, e.name)).split(sep).join('/'))
+  assert.ok(zip['index.html'] && zip['THIRD_PARTY.txt'])
+  assert.deepEqual(Object.keys(zip).sort(), paths.sort())
+  for (const path of paths) {
+    assert.ok((await readFile(join('dist', path))).equals(zip[path]), 'Archive mismatch in ' + path)
+  }
+  console.log('Web archive contains all', paths.length, 'files from the production build')
+}
+
 async function check(page) {
   const key = k => page.keyboard.press(k)
   const wait = func => page.waitForFunction(func, undefined, { timeout: 6500 })
@@ -64,5 +81,6 @@ async function check(page) {
   await wait(() => !document.fullscreenElement && !document.querySelector('#home').hidden)
   console.log(label, 'passed', state, 'start to playable', ms, 'ms')
 }
+await checkArchive()
 await inChrome(check, { local: 'release/Cold Start.html' })
 await inChrome(check, { production: true, width: 1440, height: 900 })

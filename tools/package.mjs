@@ -1,9 +1,10 @@
 // Produce a single-file edition from the tested Vite output, without a
 // localhost server, cross-origin file reads or browser security overrides.
 import { readFile, readdir, writeFile, mkdir } from 'node:fs/promises'
-import { extname, join } from 'node:path'
+import { extname, join, relative, sep } from 'node:path'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
+import { zipSync } from 'three/examples/jsm/libs/fflate.module.js'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const dist = join(root, 'dist')
@@ -82,3 +83,15 @@ const hash = createHash('sha256').update(html).digest('hex')
 console.log('Portable game', output)
 console.log(parts.length, 'bundled assets,', (Buffer.byteLength(html) / 1e6).toFixed(2), 'MB')
 console.log('SHA-256', hash)
+
+// Keep index.html at the archive root for drag-and-drop static hosts.
+const files = {}
+for (const entry of await readdir(dist, { recursive: true, withFileTypes: true })) {
+  if (!entry.isFile()) continue
+  const path = relative(dist, join(entry.parentPath, entry.name)).split(sep).join('/')
+  const level = /\.(?:png|pack|ogg|woff2)$/.test(path) ? 0 : 9
+  files[path] = [await read(path), { level }]
+}
+const site = zipSync(files, { mtime: new Date(2000, 0, 1) })
+await writeFile(join(root, 'release', 'Cold Start - Web.zip'), site)
+console.log('Static site', Object.keys(files).length, 'files,', (site.length / 1e6).toFixed(2), 'MB')
