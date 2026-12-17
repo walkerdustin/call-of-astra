@@ -8,7 +8,7 @@ import { clamp, damp, ramp } from './math.ts'
 import { Menu, el, notice } from './menu.ts'
 import { Player } from './player.ts'
 import { Stage } from './render.ts'
-import { introSeconds } from './shared.ts'
+import { introSeconds, opening } from './shared.ts'
 import { Sound } from './sound.ts'
 import { Weapon } from './weapon.ts'
 
@@ -53,7 +53,15 @@ export class Game {
   private equip = 0
   private motion = { x: 0, y: 0, dx: 0, dy: 0 }
   private panel = el('hud') as HTMLCanvasElement
-  constructor(stage: Stage, room: Model, kestrel: Model, vesper: Model, player: Player, sound: Sound) {
+  constructor(
+    stage: Stage,
+    room: Model,
+    kestrel: Model,
+    vesper: Model,
+    kit: Model,
+    player: Player,
+    sound: Sound,
+  ) {
     this.stage = stage
     this.player = player
     this.sound = sound
@@ -61,7 +69,7 @@ export class Game {
     this.fx.wreckage.touch = at => this.sound.tumble(at)
     this.weapon = new Weapon(stage, kestrel)
     this.drill = new Drill(stage, room, vesper, (event, p) => sound.cue(event, this.drill.wave, p))
-    this.director = new Director(stage, this.fx, player, this.weapon, this.drill)
+    this.director = new Director(stage, this.fx, player, this.weapon, this.drill, kit)
     this.player.event = event => sound.move(event)
     this.hud = new HUD(this.panel, room.meta.blocks)
     this.menu = new Menu(id => {
@@ -75,8 +83,8 @@ export class Game {
     // explosion, the shutter and the optic should never trigger a shader hitch.
     const { stage, director } = this
     director.reset()
-    stage.draw(director.frame(0.27))
-    stage.draw(director.frame(4.29))
+    for (const t of [opening.iris + 0.27, opening.plant, opening.blast - 0.22, opening.blast + 0.11])
+      stage.draw(director.frame(t))
     director.end()
     this.simulate(0.016, idle())
     stage.draw(0)

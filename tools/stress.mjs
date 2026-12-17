@@ -1,5 +1,6 @@
 /** Regression coverage for unusual timings, changes in display size and long
  * sessions. Use a disposable Chrome profile with no desktop audio or input. */
+import { introSeconds, opening } from '../src/shared.ts'
 import assert from 'node:assert/strict'
 import { inChrome, after, snapshot } from './chrome.mjs'
 
@@ -73,7 +74,28 @@ await inChrome(
     assert.equal(await get(() => game.cinematic), t)
     await press('Enter')
     await locking()
-    await wait(() => game.cinematic > 4.49)
+    await page.waitForFunction(t => game.cinematic > t, opening.blast + 0.131, {
+      timeout: (opening.blast + 2) * 1000,
+    })
+    await pause()
+    const blast = () =>
+      get(() => [
+        game.cinematic,
+        game.stage.post.look.plumeAge.value,
+        game.stage.leaves[0].rotation.y,
+        game.director.entry.broken,
+        game.sound.context.currentTime,
+        game.fx.bits.length,
+      ])
+    const frozen = await blast()
+    assert.ok(frozen[1] > 0 && frozen[1] < 0.9 && frozen[3] && frozen[5] > 0)
+    await after(page, 165)
+    assert.deepEqual(await blast(), frozen)
+    await press('Enter')
+    await locking()
+    await page.waitForFunction(t => game.cinematic > t, introSeconds - 0.51, {
+      timeout: (introSeconds + 2) * 1000,
+    })
     await get(() => {
       window.endFrame = { angle: 0, first: 0 }
       function record() {
@@ -96,12 +118,22 @@ await inChrome(
     console.log('Paused intro stayed frozen, held forward carried through, no buffered shot', lens)
     await pause()
     await page.locator('#pause .home-button').click()
+    // Reproduce preferences written by the previous release, which included
+    // sensitivity 1 even when only a video option had changed.
+    await get(() => {
+      const storage = 'astra.cold-start.preferences'
+      const old = JSON.parse(localStorage.getItem(storage))
+      delete old.version
+      old.sensitivity = 1
+      localStorage.setItem(storage, JSON.stringify(old))
+    })
     await page.reload({ waitUntil: 'domcontentloaded' })
     await wait(() => document.body.classList.contains('loaded'), 15000)
     assert.deepEqual(
       await get(() => [game.menu.options.field, game.menu.options.scale, game.stage.reflection]),
       [85, 60, false],
     )
+    assert.equal(await get(() => game.menu.options.sensitivity), 0.8)
     await click('settings')
     await click('defaults')
     await press('Escape')
@@ -113,7 +145,7 @@ await inChrome(
     await after(page, 319)
     const programs = await get(() => game.stage.renderer.info.programs.length)
     // Look at the deck, then keep the trigger held through two full cell cycles.
-    await mouse.move(quick.x + quick.width / 2, quick.y + quick.height / 2 + 348)
+    await mouse.move(quick.x + quick.width / 2, quick.y + quick.height / 2 + 394)
     await wait(() => game.player.pitch < -0.45)
     await mouse.down()
     await wait(() => game.drill.stats.shots >= 80, 14500)

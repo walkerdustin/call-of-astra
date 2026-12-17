@@ -3,7 +3,7 @@
 import { inChrome } from './chrome.mjs'
 import { color, encode, ffmpeg, transfer } from './encode.mjs'
 import { spawnSync } from 'node:child_process'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, writeFile, rename } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
 const draft = process.argv.includes('--draft')
@@ -109,10 +109,10 @@ function execute(command, args) {
   if (result.status !== 0) throw Error(command + ' exited with ' + result.status)
 }
 const media = (...args) => execute(ffmpeg, ['-hide_banner', '-v', 'error', '-y', ...args])
-function finish() {
+async function finish() {
   execute(process.execPath, ['tools/python.mjs', 'tools/trailer_mix.py', size])
   const opening = 'release/Cold Start - Hook 4K.mp4'
-  const out = draft ? '.work/trailer.mp4' : 'release/Cold Start - Trailer 4K.mp4'
+  const out = draft ? '.work/trailer.mp4' : '.work/trailer-uhd.mp4'
   const intro = draft
     ? ['-vf', 'scale=960:540:flags=lanczos', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '16', ...color]
     : ['-c:v', 'copy']
@@ -150,7 +150,7 @@ function finish() {
     out,
   )
   if (draft) return
-  const master = 'release/Cold Start - Trailer 1080p.mp4'
+  const master = '.work/trailer-hd.mp4'
   media(
     '-i',
     out,
@@ -169,6 +169,8 @@ function finish() {
     'copy',
     master,
   )
+  await rename(out, 'release/Cold Start - Trailer 4K.mp4')
+  await rename(master, 'release/Cold Start - Trailer 1080p.mp4')
   console.log('Trailer exports complete')
 }
 
@@ -180,5 +182,5 @@ if (!step || step === 'titles') await titles()
 if (!step || step === 'mix') {
   const cuts = ['lead', 'action', 'title'].map(part => 'file ' + size + '-' + part + '.mp4').join('\n') + '\n'
   await writeFile(file('cuts.txt'), cuts)
-  finish()
+  await finish()
 }

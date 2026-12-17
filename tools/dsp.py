@@ -1,4 +1,4 @@
-"""Shared audio primitives for the Kestrel, the range and the five-second cue.
+"""Shared audio primitives for the Kestrel, the range and the opening cue.
 All signal generation and rendering run offline. No external sample packs.
 """
 

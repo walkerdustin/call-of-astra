@@ -1,4 +1,4 @@
-"""Print the game's effects, ambience, score and a frame-synchronous 5s master.
+"""Print the game's effects, ambience, score and a frame-synchronous opening master.
 Run from the root with the packages in requirements.txt, after voices.ps1.
 """
 
@@ -22,7 +22,6 @@ from dsp import (
     norm,
     place,
     respeed,
-    rms,
     rng,
     room,
     save,
@@ -35,6 +34,7 @@ from dsp import (
     window,
     work,
 )
+from intro import bridge_sounds, opening
 from scipy import signal
 
 
@@ -289,6 +289,10 @@ def horn(freq, duration, fall=1.0, attack=0.015):
 
 
 def anthem():
+    # Keep the established performance independent of edits to the opening.
+    seed = np.random.default_rng(8149)
+    seed.bit_generator.advance(16_918_009)
+    rng.bit_generator.state = seed.bit_generator.state
     # 120 bpm, 16 bars. The staggered attacks circulate across the stereo field.
     y = stereo(34)
     t = seconds(0.42)
@@ -338,87 +342,6 @@ def anthem():
     save("score", room(y[:duration], 0.108), 0.798, 0, 0.37)
 
 
-def trailer():
-    # Each strike lines up with Director. The rising ostinato is cut off
-    # before the Kestrel pulse so the blast lands out of near-silence.
-    y = stereo(5)
-    t = seconds(5)
-
-    def layer(x, at=0, gain=1, side=0):
-        place(y, bank[x] if isinstance(x, str) else x, at, gain, side)
-
-    def boom(at, f, g):
-        t = seconds(1.54)
-        x = thunk(t, f, 185, 0.214) + 0.419 * color(t, 36, 101) * envelope(t, 0.003, 0.138)
-        x += 0.268 * color(t, 604, 3833) * envelope(t, 0.00081, 0.068)
-        layer(room(x, 0.381), at, g)
-
-    # The iris takes power.
-    layer("deck", -1, 0.227)
-    layer(motion(0.447, 96, 964, 2.217), -0.044, 0.326)
-    layer("swap", 0.065, 0.375, -0.24)
-    layer("ready", 0.211, 0.38)
-    layer("seal", 0.307, 0.702)
-    layer("kill", 0.332, 0.514)
-    layer("core", 0.457, 0.256)
-    layer(horn(77.782, 1.721, 0.786), 0.456, 0.59)
-    boom(0.464, 49, 0.811)
-    layer(respeed(bank["burst"], 0.79), 0.472, 0.462)
-    layer(motion(0.57, 1467, 471, 0.148), 0.286, 0.157)
-    # Release from the cradle.
-    layer(fly(0.814, 0.483, 178, -1), 0.638, 0.519)
-    layer(respeed(bank["seal"], 0.714), 1.05, 0.924)
-    boom(1.051, 62, 0.935)
-    layer(motion(0.573, 144, 859, 1.49), 1.027, 0.417)
-    layer("empty", 1.125, 0.48, 0.344)
-    for i in range(2):
-        layer(respeed(bank["chip" + str(i)], 0.83), 1.431 + i * 0.039, 0.555, -0.619 + i * 1.238)
-    layer("seal", 1.439, 0.681)
-    layer("up", 1.51, 0.294)
-    layer(respeed(bank["rotor"], 1.104), 1.032, 0.379)
-    layer(horn(116.54, 1.711, 0.786), 1.453, 0.63)
-    boom(1.466, 58.0, 0.737)
-    layer(motion(1.078, 113, 488, 2.32), 1.37, 0.412)
-    layer(fly(1.28, 0.633, 212), 1.384, 0.939)
-    # Two depth passes and a short accelerating pulse.
-    layer(horn(82.407, 1.504, 0.935), 2.234, 0.644)
-    boom(2.234, 40, 0.752)
-    for i, at in enumerate([2.232, 2.531, 2.813, 3.051, 3.233, 3.364]):
-        a = seconds(0.317)
-        x = np.tanh(1.622 * thunk(a, 78 + i * 13, 82, 0.072) + 0.225 * contact(a, 729, 0.019))
-        layer(x, at, 0.588)
-        layer("nav", at, 0.149)
-    layer(fly(0.881, 0.426, 338, -1), 2.177, 0.528)
-    layer(fly(1.271, 0.598, 319, 1), 2.385, 0.604)
-    layer(fly(1.416, 0.63, 237, 1), 2.513, 0.826)
-    layer(motion(0.837, 277, 1132, 0.831), 2.711, 0.184)
-    # Pull the room out, leaving only the hand and the latch.
-    y *= np.interp(t, [0, 3.334, 3.494, 3.762, 4.173, 4.623, 5], [1, 1, 0.17, 0.071, 0.013, 0.022, 0])[:, None]
-    layer("up", 3.514, 0.578, -0.247)
-    layer(respeed(bank["swap"], 0.837), 3.612, 0.638)
-    layer(respeed(bank["seal"], 0.947), 3.891, 0.705)
-    layer("ready", 3.964, 0.419)
-    layer(motion(0.477, 286, 954, 0.412), 3.671, 0.159)
-    # Frame 254. Debris carries on through the handoff to play.
-    fire = 254 / 60
-    layer("pulse1", fire, 1.847)
-    layer(respeed(bank["pulse0"], 0.626), fire + 0.017, 1.323)
-    boom(fire + 0.042, 41.0, 1.363)
-    layer("burst", fire + 0.04, 1.107)
-    layer(respeed(bank["burst"], 0.747), fire + 0.123, 0.87)
-    layer(horn(77.782, 1.621, 0.824), fire + 0.094, 0.691)
-    layer("kill", fire + 0.071, 0.484)
-    layer(respeed(bank["core"], 0.657), fire + 0.116, 0.467)
-    layer(fly(0.674, 0.541, 764, -1), fire + 0.166, 0.319)
-    layer(respeed(bank["chip1"], 0.822), fire + 0.469, 0.477)
-    # Glue the bass without blunting the leading edge.
-    y = high(y, 25)
-    y = np.tanh(y * 0.827) + 0.047 * high(y, 1460)
-    y = save("intro", tail(y, 0.1, 0.009), 0.898, 0.037, 0)
-    sf.write(work / "intro.wav", y, RATE, subtype="PCM_24")
-    print("Intro levels every 250ms (dBFS)", [round(20 * np.log10(rms(c))) for c in np.split(y, 20)])
-
-
 def rupture():
     """Alternate Vesper breakups. A falling motor note trails a short air shock."""
     rng.bit_generator.state = np.random.default_rng(31548).bit_generator.state
@@ -460,9 +383,10 @@ def main():
     print("Deck, effects and controls rendered")
     for line in ["second", "last", "complete"]:
         voice(line)
-    trailer()
+    opening(horn)
     anthem()
     rupture()
+    bridge_sounds()
     print(f"{len(bank)} sounds at {RATE} Hz")
 
 

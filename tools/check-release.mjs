@@ -1,4 +1,5 @@
 // Black-box tests of the shipped versions. No developer-mode window hooks.
+import { introSeconds } from '../src/shared.ts'
 import assert from 'node:assert/strict'
 import { readFile, readdir } from 'node:fs/promises'
 import { relative, join, sep } from 'node:path'
@@ -22,7 +23,7 @@ async function checkArchive() {
 
 async function check(page) {
   const key = k => page.keyboard.press(k)
-  const wait = func => page.waitForFunction(func, undefined, { timeout: 6500 })
+  const wait = func => page.waitForFunction(func, undefined, { timeout: (introSeconds + 3) * 1000 })
   const enter = async selector => {
     await page.locator(selector).click()
     await wait(() => !!document.pointerLockElement)
@@ -42,7 +43,7 @@ async function check(page) {
   assert.deepEqual(state.fonts, ['loaded', 'loaded', 'loaded'])
   if (offline) {
     assert.equal(state.network, 0)
-    assert.equal(state.packaged, 46)
+    assert.equal(state.packaged, 54)
   }
   await after(page, 311)
   if (keep) await snapshot(page, label + '-title')
@@ -54,7 +55,11 @@ async function check(page) {
   const before = Date.now()
   await enter(offline ? '#deploy' : '#quick')
   const ms = Date.now() - before
-  if (offline) assert.ok(ms >= 4800 && ms <= 6150, 'Unexpected opening duration ' + ms)
+  if (offline)
+    assert.ok(
+      ms >= introSeconds * 1000 - 200 && ms <= introSeconds * 1000 + 1150,
+      'Unexpected opening duration ' + ms,
+    )
   await after(page, 381)
   await page.mouse.down({ button: 'right' })
   await after(page, 292)
@@ -79,6 +84,17 @@ async function check(page) {
   await page.locator('#pause .home-button').click()
   await key('f')
   await wait(() => !document.fullscreenElement && !document.querySelector('#home').hidden)
+  if (!offline) {
+    // Choosing 1.00× today must survive the old default's migration on reload.
+    const sensitivity = page.locator('#set-sensitivity')
+    await page.locator('#settings').click()
+    assert.equal(await sensitivity.inputValue(), '0.8')
+    await sensitivity.fill('1')
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await wait(() => document.body.classList.contains('loaded'))
+    await page.locator('#settings').click()
+    assert.equal(await sensitivity.inputValue(), '1')
+  }
   console.log(label, 'passed', state, 'start to playable', ms, 'ms')
 }
 await checkArchive()

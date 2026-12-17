@@ -15,12 +15,20 @@ varying vec4 vFinish;
 varying vec4 vLight;
 varying vec3 vShadow;
 varying vec3 vMoving;
+#ifdef DOOR
+  uniform vec4 hinge;
+  varying vec2 leafFace;
+#endif
 
 void main(){
   vec3 n = (packedNormal.xyz - step(128.0, packedNormal.xyz)*256.) / 127.;
   vNormal = mat3(modelMatrix)*n;
   vObjectNormal = n;
   vLocal = position;
+  #ifdef DOOR
+    // Reconstruct the face coordinates before the bake rotated the panels.
+    leafFace=vec2(dot(position.xz-hinge.xy,hinge.zw)+hinge.x,position.y);
+  #endif
   vUV = (mark.xz+mark.yw*256.)/65535.;
   vBase = surface/255.;
   vFinish = finish / vec4(255.,1.,255.,16.);

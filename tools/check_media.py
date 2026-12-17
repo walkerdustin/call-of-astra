@@ -11,6 +11,8 @@ import soundfile as sf
 RELEASE = Path("release")
 FPS = 60
 SAMPLES = 48000
+OPENING = 11 * FPS
+TITLE = OPENING + 750
 
 
 def decode_sound(path):
@@ -60,12 +62,12 @@ def evaluate(label, size, opening=False, trailer=False):
         round(float(np.max(np.abs(sound))), 4),
     )
     if opening:
-        assert len(decoded) == 300
+        assert len(decoded) == OPENING
         assert np.min(luminance[4:]) > 12
         assert np.all(changes > 0.02)
-        # Hard cuts should be visible at their scripted 60 Hz frame boundaries.
-        shots = changes[np.array([63, 134, 207, 254]) - 1]
-        print("  Mean luma change at the three cuts and the blast", shots.round(1))
+        # There is one cut to the iris. The remainder is a continuous take.
+        shots = changes[np.array([60, 465]) - 1]
+        print("  Mean luma change at the iris cut and the blast", shots.round(1))
         assert np.all(shots > 8)
         wave = RELEASE / "Cold Start - Hook.wav"
         if wave.exists():
@@ -75,12 +77,12 @@ def evaluate(label, size, opening=False, trailer=False):
             print("  Sample-aligned correlation to PCM", round(corr, 5))
             assert corr > 0.97
     elif trailer:
-        assert len(decoded) == 1200
-        assert changes[299] < 5, "Jump at the end of the opening"
-        assert changes[1049] > 20, "Title did not land on the last beat"
-        assert np.min(luminance[4:1049]) > 12
-        assert np.all(changes[300:1049] > 0.01)
-        assert np.max(luminance[1180:]) < np.mean(luminance[1120:1150])
+        assert len(decoded) == TITLE + 150
+        assert changes[OPENING - 1] < 5, "Jump at the end of the opening"
+        assert changes[TITLE - 1] > 20, "Title did not land on the last beat"
+        assert np.min(luminance[4 : TITLE - 1]) > 12
+        assert np.all(changes[OPENING : TITLE - 1] > 0.01)
+        assert np.max(luminance[-20:]) < np.mean(luminance[-80:-50])
         assert np.max(np.abs(sound[-2400:])) < 0.12
         master = Path(".work/uhd-mix.wav")
         if master.exists():
@@ -89,7 +91,7 @@ def evaluate(label, size, opening=False, trailer=False):
             corr = np.corrcoef(pcm.ravel(), sound[:count].ravel())[0, 1]
             print("  Sample-aligned correlation to trailer mix", round(corr, 5))
             assert corr > 0.97
-        print("  Mean luma change at handoff and title", changes[[299, 1049]].round(2))
+        print("  Mean luma change at handoff and title", changes[[OPENING - 1, TITLE - 1]].round(2))
     else:
         assert len(decoded) == 1305
         assert np.min(luminance) > 10
@@ -110,6 +112,6 @@ if __name__ == "__main__":
         evaluate("Gameplay", (1920, 1080))
         thd = evaluate("Trailer 1080p", (1920, 1080), trailer=True)
         tuhd = evaluate("Trailer 4K", (3840, 2160), trailer=True)
-        assert np.array_equal(ultra, tuhd[:300]), "Opening has changed"
+        assert np.array_equal(ultra, tuhd[:OPENING]), "Opening has changed"
         print("Maximum average luminance error across trailer resolutions", round(abs(thd - tuhd).max(), 3))
         assert abs(thd - tuhd).max() < 1

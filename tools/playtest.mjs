@@ -1,6 +1,7 @@
 // An end-to-end pass with real keyboard and mouse events on desktop Chrome.
 // The test reads the moving targets' positions, then drives the mouse by the
 // measured angular difference. It never writes poses, health, time or score.
+import { introSeconds } from '../src/shared.ts'
 import assert from 'node:assert/strict'
 import { writeFile } from 'node:fs/promises'
 import { inChrome, after, snapshot } from './chrome.mjs'
@@ -84,7 +85,7 @@ const result = await inChrome(async page => {
     }
     requestAnimationFrame(monitor)
   })
-  await wait(() => game.mode === 'play', 8500)
+  await wait(() => game.mode === 'play', introSeconds * 1000 + 3500)
   await lock()
   await after(page, 420)
   const first = await get(() => ({
@@ -95,7 +96,7 @@ const result = await inChrome(async page => {
     shots: game.drill.stats.shots,
     ammo: game.player.ammo,
   }))
-  assert.deepEqual(first, { duration: 5, zero: 0, audio: 'running', clips: 39, shots: 0, ammo: 32 })
+  assert.deepEqual(first, { duration: introSeconds, zero: 0, audio: 'running', clips: 45, shots: 0, ammo: 32 })
   await picture('start')
   await down()
   await wait(() => game.player.aim > 0.36 && game.player.aim < 1)
@@ -145,6 +146,11 @@ const result = await inChrome(async page => {
   await press('Space')
   await wait(() => game.player.position.y > 0.36)
   await wait(() => game.player.position.y === 0)
+  await key.down('Control')
+  await wait(() => !document.querySelector('#notice').hidden)
+  assert.match(await page.locator('#notice').textContent(), /Hold C or tap X/)
+  assert.equal(await get(() => game.player.crouch), 0)
+  await key.up('Control')
   await key.down('c')
   await wait(() => game.player.crouch > 0.92)
   await key.down('s')
@@ -152,12 +158,18 @@ const result = await inChrome(async page => {
   await wait(() => game.player.velocity.z > 1 && game.player.velocity.x < -1 && game.player.crouch > 0.95)
   await key.up('a')
   await key.up('s')
+  await key.down('w')
+  await key.down('d')
+  await wait(() => game.player.velocity.z < -1 && game.player.velocity.x > 1 && game.player.crouch > 0.95)
+  await key.up('d')
+  await key.up('w')
   await key.up('c')
   await wait(() => game.player.crouch < 0.1)
   await press('x')
   await key.down('w')
   await key.down('d')
   await wait(() => game.player.velocity.z < -1 && game.player.velocity.x > 1 && game.player.crouch > 0.95)
+  await picture('crouch')
   await key.up('d')
   await key.up('w')
   await press('x')
@@ -241,7 +253,10 @@ const result = await inChrome(async page => {
       glError: game.stage.renderer.getContext().getError(),
     }
   })
-  assert.ok(data.introMs >= 4850 && data.introMs < 5275)
+  assert.ok(
+    data.introMs >= introSeconds * 1000 - 150 && data.introMs < introSeconds * 1000 + 275,
+    `Opening took ${data.introMs}ms`,
+  )
   assert.ok(data.levels.intro > 0.04 && data.levels.engaged > 0.04)
   assert.equal(data.glError, 0)
   await press('Enter')
@@ -254,10 +269,26 @@ const result = await inChrome(async page => {
   assert.equal(await get(() => document.querySelector('#personal').hidden), false)
   await page.locator('#deploy').click()
   await wait(() => game.cinematic > 0.53)
+  await key.down('c')
+  await key.down('s')
   await press('Space')
   await wait(() => game.mode === 'play')
+  await wait(() => game.player.velocity.z > 1 && game.player.crouch > 0.95)
+  await wait(() => game.player.position.z > 16.65 && game.sound.wind.gain.gain.value > 0.145)
+  await wait(() => {
+    const sounds = game.sound
+    return Array.from(sounds.active).some(voice =>
+      [0, 1, 2, 3, 4].some(i => voice.source.buffer === sounds.buffers.get('ice' + i)),
+    )
+  })
+  await key.up('s')
+  await key.up('c')
+  await key.down('w')
+  await wait(() => game.player.position.z < 11.6 && game.sound.wind.gain.gain.value < 0.05)
+  await key.up('w')
+  await lock()
   assert.equal(await get(() => game.drill.stats.shots), 0)
-  console.log('All waves, score, replay, lost pointer, personal best, skip passed')
+  console.log('All waves, score, replay, lost pointer, personal best, skip and bridge audio passed')
   return { stats, ...data }
 })
 await writeFile('.work/playtest.json', JSON.stringify(result, null, 2))

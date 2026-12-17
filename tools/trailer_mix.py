@@ -1,4 +1,4 @@
-"""Print the trailer score around the untouched five-second opening.
+"""Print the trailer score around the original opening.
 The action audio is the real Web Audio performance, without the music loop.
 """
 
@@ -147,7 +147,7 @@ def final_chord():
 def render(version):
     master = work / "intro.wav"
     intro = sf.read(master)[0] if master.exists() else clip("intro")
-    assert intro.shape == (5 * RATE, 2)
+    assert intro.shape == (11 * RATE, 2)
     raw = np.fromfile(work / (version + "-stage.f32"), dtype="<f4").reshape(-1, 2)
     performance = raw[: 15 * RATE].copy()
     times = seconds(15)
@@ -203,7 +203,10 @@ def render(version):
     y = norm(np.tanh(1.092 * y) + high(y, 1943) * 0.042, 0.897)
     tail(y, 0.3, 0.003)
     mix = np.concatenate([intro, y])
-    print("Stereo output every half second (dBFS)", [round(20 * np.log10(rms(a))) for a in np.split(mix, 40)])
+    print(
+        "Stereo output every half second (dBFS)",
+        [round(20 * np.log10(rms(a))) for a in np.split(mix, len(mix) // (RATE // 2))],
+    )
     print("Program RMS", round(20 * np.log10(rms(mix)), 1), "dBFS")
     sf.write(work / (version + "-mix.wav"), mix, RATE, subtype="PCM_24")
 

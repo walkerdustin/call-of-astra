@@ -22,6 +22,12 @@ uniform float charge;
 uniform float lid;
 uniform float environment;
 uniform float mirrorLevel;
+uniform float burn;
+#ifdef DOOR
+  uniform float cooling;
+  varying vec2 leafFace;
+#endif
+uniform vec4 contact;
 varying vec3 vWorld;
 varying vec3 vLocal;
 varying vec3 vNormal;
@@ -126,9 +132,12 @@ void main(){
   }
   vec2 coord=nlocal.y>max(nlocal.x,nlocal.z)?vLocal.xz:
     (nlocal.x>nlocal.z?vLocal.zy:vLocal.xy);
-  #ifdef FIRST_PERSON
+  #if defined(FIRST_PERSON) || defined(PROP)
     float freq=4.2;
     float scale=.014;
+  #elif defined(DOOR)
+    float freq=.853;
+    float scale=.381;
   #elif defined(POD)
     float freq=1.42;
     float scale=.075;
@@ -143,7 +152,11 @@ void main(){
   float high=detail.b-.34;
   float grime=(dirt.g-.52)*.44+(dirt.r-.54)*.6;
   float height=0.;
-  if(stone){
+  if(kind==19.){
+    float clump=texture2D(aggregate,coord*.83).r-.5;
+    A*=.983+clump*.113+grime*.099;
+    height=clump*.0028+high*.0023;
+  } else if(stone){
     vec3 concrete=texture2D(aggregate,coord*.286).rgb;
     float stoneGrain=concrete.g-.493;
     float stain=smoothstep(.43,.88,dirt.g)*.42+smoothstep(.41,.69,detail.g)*.11;
@@ -160,6 +173,14 @@ void main(){
       A*=.984-.255*moisture;
       rough=mix(rough,.137+.094*detail.r,moisture);
       height=height*(1.-moisture*.79)+.004*pool.r;
+      if(vWorld.z>14.){
+        float margin=smoothstep(.57,3.54,abs(vWorld.x));
+        float slush=smoothstep(.623,.721,pool.g*.53+dirt.r*.39+detail.b*.19+margin*.283);
+        A=mix(A,vec3(.864,.918,.963)*(.983+stoneGrain*.148),slush);
+        rough=mix(rough,.741,slush);
+        moisture*=1.-slush;
+        height+=slush*.005;
+      }
     }
   } else if(!decal&&!light) {
     vec2 edgeUV=min(uv,1.-uv);
@@ -215,6 +236,37 @@ void main(){
     A*=1.+wear*(grime*.54+high*.55);
     height=high*.0012*wear*scale;
   }
+  #ifdef DOOR
+    // Both skins use the same irregular torn edge. Only the warmer fins
+    // retain some specular reflection under the black residue.
+    vec2 wound=leafFace-vec2(.294,1.368);
+    vec2 oval=wound*vec2(1.,1.32);
+    vec3 scaleNoise=texture2D(patina,wound*1.14).rgb;
+    float cutout=length(oval)+.124*(scaleNoise.g-.5)+.086*(scaleNoise.b-.33)
+      +.027*sin(leafFace.y*51.+scaleNoise.r*8.)+.013*cos(leafFace.x*78.);
+    vec2 radial=wound/max(.04,length(wound));
+    float streak=texture2D(patina,radial*.71+wound*.19).r-.5;
+    float carbon=burn*(1.-smoothstep(.329,.984,cutout+streak*.92+grime*.36+high*.413));
+    float lip=(1.-smoothstep(.207,.291,cutout+.029*high))*burn;
+    vec3 ash=vec3(.039,.032,.029)+detail.r*.046+scaleNoise.b*.061;
+    A=mix(A,ash,carbon);
+    A=mix(A,vec3(.362,.298,.243)+high*.37,lip);
+    rough=mix(mix(rough,.852,carbon),.397,lip);
+    metal=metal*(1.-carbon)+lip*.744;
+    height+=carbon*(high*.0016+.0017*streak)+lip*.0069;
+    float hot=lip*cooling*smoothstep(.321,.746,scaleNoise.g+high*.881);
+  #elif !defined(FIRST_PERSON) && !defined(PROP) && !defined(POD)
+    if(vWorld.z>10.9&&vWorld.z<17.5&&abs(vWorld.x)<2.57&&vWorld.y<.34&&burn>.001){
+      vec2 offset=(vWorld.xz-vec2(.207,14.18))*vec2(.731,.489);
+      vec2 ashUV=offset/max(length(offset),.01);
+      float streak=texture2D(patina,.831*ashUV+.147*offset).r-.51;
+      float shade=burn*(1.-smoothstep(.043,1.114,length(offset)+.28*grime+.311*high+streak*.77));
+      A=mix(A,vec3(.082,.069,.061)+.103*detail.r,.874*shade);
+      rough=mix(rough,.874,shade);
+      moisture*=1.-shade;
+      metal*=1.-shade*.813;
+    }
+  #endif
   if(kind==7.)opacity=.38;
   #ifndef POD
   if(kind==11.){
@@ -225,7 +277,7 @@ void main(){
   vec3 base=pow(max(A,vec3(.001)),vec3(2.2));
   vec3 F0=mix(vec3(.041),base,metal);
   vec3 albedo=base*(1.-metal*.92);
-  #ifdef FIRST_PERSON
+  #if defined(FIRST_PERSON) || defined(PROP)
     float backlight=shadow(vShadow,.0013);
     vec3 fill=vLight.rgb;
     vec3 key=normalize(-cameraRight*.86+cameraUp*1.11+vec3(.04,.05,-.08));
@@ -252,7 +304,7 @@ void main(){
   vec3 F=F0+(max(vec3(1.-rough),F0)-F0)*facing;
   vec3 env=glare(R,rough);
   if(pass!=2.)env=mix(env,textureCubeLodEXT(probe,R,rough*6.86).rgb,environment);
-  #ifdef FIRST_PERSON
+  #if defined(FIRST_PERSON) || defined(PROP)
     env+=glare(R,rough)*.565;
   #elif defined(POD)
     env+=glare(R,rough)*.356;
@@ -280,7 +332,7 @@ void main(){
   vec3 spec=env*F*ambOcclusion*(1.-rough*.54);
   vec3 direct=warmth*sunMask*max(0.,dot(N,sunlight));
   vec3 color=diffuse+spec+direct*(albedo+specular(N,V,sunlight,F0,rough))*(.62+.38*cavity);
-  #ifdef FIRST_PERSON
+  #if defined(FIRST_PERSON) || defined(PROP)
     vec3 ribbon=vec3(.98,1.062,1.22)*max(dot(key,N),0.)*(.54+.62*fill.x);
     vec3 edgeGlow=vec3(1.16,.762,.474)*max(dot(secondary,N),0.)*(.32+.51*fill.y);
     color+=ambOcclusion*(ribbon*(albedo+specular(N,V,key,F0,rough)*.62)+edgeGlow*(albedo+specular(N,V,secondary,F0,rough)*.54));
@@ -328,6 +380,13 @@ void main(){
     #endif
     color=mix(color,base*(power+.065),light?1.:.87);
   }
+  #ifdef DOOR
+    color+=hot*vec3(3.762,.573,.037);
+    // Soft shadow under the pack follows it all the way to contact.
+    vec3 dp=vWorld-contact.xyz;
+    vec2 edge=max(vec2(0.),abs(dp.xy+vec2(-.008,.014))-vec2(.115,.072));
+    color*=1.-.86*contact.w*exp(-length(edge)*28.-abs(dp.z)*9.);
+  #endif
   #ifndef FIRST_PERSON
     float mist=1.-exp(-.0052*dist);
     color=mix(color,vec3(.386,.546,.68)*.61,mist);

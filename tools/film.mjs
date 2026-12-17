@@ -1,23 +1,27 @@
 /** Capture the actual in-game opening. No pre-rendered video is used in play. */
+import { introSeconds } from '../src/shared.ts'
 import { color, encode } from './encode.mjs'
 import { existsSync } from 'node:fs'
-import { mkdir, writeFile, copyFile } from 'node:fs/promises'
+import { mkdir, writeFile, copyFile, rename } from 'node:fs/promises'
 import { inChrome } from './chrome.mjs'
 
 const master = existsSync('.work/intro.wav') ? '.work/intro.wav' : 'public/audio/intro.ogg'
 const draft = process.argv.includes('--draft')
 const stills = process.argv.includes('--stills')
 const output = draft ? '.work/opening.mp4' : 'release/Cold Start - Hook 4K.mp4'
+// Publish complete files so the last playable export remains available during the render.
+const stageMovie = draft ? output : '.work/opening-uhd.mp4'
 const width = draft ? 1280 : 1920,
   height = draft ? 720 : 1080,
   scale = draft ? 1 : 2
 const subframes = draft ? 3 : 8
-const frames = 300
+const frames = introSeconds * 60
+const keyFrames = [46, 96, 164, 196, 252, 333, 365, 433, 474, 487, 552, 602, frames - 1]
 await mkdir('release', { recursive: true })
 async function downscale() {
   const job = encode([
     '-i',
-    output,
+    stageMovie,
     '-vf',
     'scale=1920:1080:flags=lanczos:in_color_matrix=bt709:out_color_matrix=bt709',
     '-c:v',
@@ -31,7 +35,7 @@ async function downscale() {
     ...color,
     '-c:a',
     'copy',
-    'release/Cold Start - Hook 1080p.mp4',
+    '.work/opening-hd.mp4',
   ])
   await job.finish()
 }
@@ -60,7 +64,7 @@ await inChrome(
           '-map',
           '1:a',
           '-t',
-          '5',
+          String(introSeconds),
           '-vf',
           'scale=out_color_matrix=bt709:out_range=tv',
           '-c:v',
@@ -82,13 +86,11 @@ await inChrome(
           'title=ASTRA • Cold Start',
           '-metadata',
           'comment=Flight deck 07 • In-engine opening',
-          output,
+          stageMovie,
         ])
     const start = Date.now()
     try {
-      const indices = stills
-        ? [20, 36, 89, 118, 182, 239, 253, 254, 265, 280, 299]
-        : Array.from({ length: frames }, (_, i) => i)
+      const indices = stills ? keyFrames : Array.from({ length: frames }, (_, i) => i)
       for (const i of indices) {
         const encoded = await page.evaluate(
           ([i, n, fast]) => {
@@ -101,8 +103,7 @@ await inChrome(
           [i, subframes, draft],
         )
         const bytes = Buffer.from(encoded, 'base64')
-        if (stills || [36, 89, 182, 253, 265, 299].includes(i))
-          await writeFile('.work/hook-' + i + '.' + (draft ? 'jpg' : 'png'), bytes)
+        if (keyFrames.includes(i)) await writeFile('.work/hook-' + i + '.' + (draft ? 'jpg' : 'png'), bytes)
         if (encoder) await encoder.frame(bytes)
         if (i % 30 === 29 || stills)
           console.log('Frame', i + 1, Math.round((Date.now() - start) / 100) / 10, 's')
@@ -115,6 +116,8 @@ await inChrome(
 )
 if (!draft && !stills) {
   await downscale()
+  await rename(stageMovie, output)
+  await rename('.work/opening-hd.mp4', 'release/Cold Start - Hook 1080p.mp4')
   if (master.endsWith('.wav')) await copyFile(master, 'release/Cold Start - Hook.wav')
 }
 if (!stills) console.log('Opening clip ready', output)

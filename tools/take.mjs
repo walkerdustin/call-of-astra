@@ -1,5 +1,6 @@
 // Browser-side input choreography for a continuous gameplay capture.
 // Only controls enter Game.play. Pose, spread, impacts and score are simulated.
+import { introSeconds } from '../src/shared.ts'
 import { idle, turnSpeed } from '../src/input.ts'
 import { clamp, ease, mix, ramp } from '../src/math.ts'
 
@@ -169,8 +170,8 @@ export class Take {
     g.director.reset()
     g.time = 0
     if (continuation) {
-      // Preserve the drone fragments and simulation clock across the cut.
-      for (let i = 0; i <= 300; i++) g.time = g.director.frame(i / 60)
+      // Carry the simulation clock and atmospheric motion across the cut.
+      for (let i = 0; i <= introSeconds * 60; i++) g.time = g.director.frame(i / 60)
     }
     g.start(continuation)
   }

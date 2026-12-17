@@ -1,4 +1,4 @@
-// A 120 bpm, single-take run for the twenty-second trailer. No edits to
+// A 120 bpm, single-take run for the trailer. No edits to
 // target paths, speeds or scoring. The game receives only ordinary controls.
 import { Operator, Take } from './take.mjs'
 import { Exposure } from '../src/exposure.ts'

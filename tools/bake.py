@@ -41,7 +41,10 @@ def read(name):
         pieces.append(idx)
         typ = buffer[idx[::3], 11]
         solid = ~np.isin(typ, [6, 8, 15, 16])
-        triangles.append(idx.reshape(-1, 3)[solid] + base)
+        # Bake against the post-breach geometry. The overlapping intact sheet
+        # only appears for a few seconds and would occlude the fractured edge.
+        if part["name"] != "sealed":
+            triangles.append(idx.reshape(-1, 3)[solid] + base)
         base += len(buffer)
     assert offset == len(payload)
     return meta, np.concatenate(vertices), np.concatenate(triangles), pieces
@@ -50,7 +53,7 @@ def read(name):
 class Lighting:
     def __init__(self, meta, mesh, idx):
         self.room = meta["name"] == "hangar"
-        self.tiny = meta["name"] == "kestrel"
+        self.tiny = meta["name"] in ("kestrel", "breach")
         self.bias = 0.006 if self.room else (0.00048 if self.tiny else 0.0012)
         self.radius = 1.15 if self.room else (0.042 if self.tiny else 0.21)
         self.sun = unit(np.array(meta["sun"], F))

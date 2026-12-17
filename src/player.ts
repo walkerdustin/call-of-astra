@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { Spring, bell, clamp, damp, ease, mix } from './math.ts'
-import { capacity, room, type Block } from './shared.ts'
+import { bridge, capacity, room, type Block } from './shared.ts'
 import { turnSpeed, type Controls } from './input.ts'
 
 const radius = 0.321
@@ -218,8 +218,10 @@ export class Player {
         p.y = v.y = 0
       }
       for (const block of this.blocks) separate(p, block)
-      p.x = clamp(p.x, -9.048, 9.239)
-      p.z = clamp(p.z, -12.848, 12.78)
+      if (p.z > room.halfDepth) {
+        p.x = clamp(p.x, -bridge.halfWidth + radius, bridge.halfWidth - radius)
+      } else p.x = clamp(p.x, -9.048, 9.239)
+      p.z = clamp(p.z, -12.848, bridge.end - radius)
     }
     this.speed = Math.hypot(p.x - startX, p.z - startZ) / Math.max(0.0001, dt)
     this.walking = damp(this.walking, air ? 0 : clamp(this.speed / 3.39), 13.3, dt)

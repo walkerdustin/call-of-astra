@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { Billboards } from './billboards.ts'
+import { Fallout, fragmentCount } from './fallout.ts'
 import { Wreckage } from './wreckage.ts'
 import type { Stage } from './render.ts'
 import type { Contact } from './drill.ts'
@@ -22,7 +23,7 @@ type Flake = {
   life: number
   size: number
   index: number
-  kind: 'spark' | 'chip' | 'plume' | 'fire'
+  kind: 'spark' | 'chip' | 'plume' | 'fire' | 'ember'
 }
 type Blast = { p: T.Vector3; t: number; size: number }
 type Trace = { start: T.Vector3; end: T.Vector3; t: number; ads: number }
@@ -34,6 +35,9 @@ function debris(s: Stage) {
     varying vec3 pigment;
     uniform vec3 sunlight;
     uniform vec3 eye;
+    uniform mat4 lightVP;
+    uniform highp sampler2DShadow lightDepth;
+    uniform float cooling;
     void main(){
       vec4 world=instanceMatrix*vec4(position,1.);
       vec3 n=normalize(mat3(instanceMatrix)*normal);
@@ -42,9 +46,12 @@ function debris(s: Stage) {
       vec3 edge=vec3(.69,.66,.59)*(1.-abs(normal.z));
       float fresnel=pow(1.-clamp(dot(n,view),0.,1.),4.);
       float shine=pow(max(0.,dot(H,n)),15.);
+      vec3 shadow=(lightVP*world).xyz*.5+.5;
+      float sun=texture(lightDepth,shadow-vec3(0.,0.,.0004));
       vec3 base=mix(instanceColor,edge,.49*(1.-abs(normal.z)));
-      pigment=base*(vec3(.21,.291,.36)+vec3(2.42,2.1,1.82)*max(0.,dot(n,sunlight)));
-      pigment+=vec3(.59,.79,1.)*(.018+fresnel*.339+shine*1.911);
+      pigment=base*(vec3(.21,.291,.36)+vec3(2.42,2.1,1.82)*sun*max(0.,dot(n,sunlight)));
+      pigment+=vec3(.59,.79,1.)*(.018+fresnel*.339+sun*shine*1.911);
+      pigment+=vec3(3.21,.467,.04)*cooling*(1.-abs(normal.z))*step(.59,fract(float(gl_InstanceID)*.4687));
       gl_Position=projectionMatrix*viewMatrix*world;
     }`,
     fragmentShader: `varying vec3 pigment;
@@ -130,15 +137,16 @@ function snow(stage: Stage) {
       varying float glint;
       void main(){
         vec3 p=position;
-        p.x=mod(p.x+time*(.325+seed*.471),20.)-10.;
+        float outside=step(13.9,position.z);
+        p.x=mod(p.x+time*(.325+seed*.471)*(1.+outside*1.441)+outside*.293*sin(position.y+time*1.873),20.)-10.;
         p.z+=.205*cos(seed*74.+time*.454)+.091*sin(time*1.52+position.y*4.);
-        p.y=mod(p.y-time*(.157+seed*.068),9.);
+        p.y=mod(p.y-time*(.157+seed*.068)*(1.+outside*1.72),9.);
         shadowCoord=(lightVP*vec4(p,1.)).xyz*.5+.5;
         vec4 mv=viewMatrix*vec4(p,1.);
         gl_Position=projectionMatrix*mv;
         float fade=smoothstep(.35,2.1,-mv.z)*(1.-smoothstep(14.,25.,-mv.z));
-        gl_PointSize=clamp(screenHeight*.014/(-mv.z+.001)*(seed+.61),1.,10.);
-        glint=fade*(.73+.27*cos(seed*72.+time*2.7));
+        gl_PointSize=clamp(screenHeight*.014/(-mv.z+.001)*(seed+.61)*(1.+outside*.364),1.,10.);
+        glint=fade*(.73+.27*cos(seed*72.+time*2.7))*(1.+outside*.688);
       }`,
     fragmentShader: `
       varying float glint;
@@ -156,13 +164,14 @@ function snow(stage: Stage) {
   })
   const g = new T.BufferGeometry(),
     rng = random(159)
-  const count = 2321
+  const interior = 2321,
+    count = interior + 1554
   const p = new Float32Array(count * 3),
     size = new Float32Array(count)
   for (let i = 0; i < count; i++) {
     p[3 * i] = rng() * 20
     p[3 * i + 1] = rng() * 9
-    p[3 * i + 2] = rng() * 27 - 13.5
+    p[3 * i + 2] = i < interior ? rng() * 27 - 13.5 : 14.781 + rng() * 12.26
     size[i] = rng()
   }
   g.setAttribute('position', new T.BufferAttribute(p, 3))
@@ -176,6 +185,7 @@ function snow(stage: Stage) {
 export class Effects {
   batch: Billboards
   wreckage: Wreckage
+  fallout: Fallout
   private stage: Stage
   private marks: T.InstancedMesh
   private chips: ReturnType<typeof debris>
@@ -189,6 +199,9 @@ export class Effects {
     this.stage = s
     this.wreckage = new Wreckage(s, drone)
     this.chips = debris(s)
+    const fragments = new T.InstancedMesh(this.chips.geometry, this.chips.material, fragmentCount)
+    this.fallout = new Fallout(fragments)
+    s.world.add(fragments)
     this.batch = new Billboards(s)
     this.marks = impacts(s)
     s.world.add(this.marks, this.chips)
@@ -272,6 +285,40 @@ export class Effects {
       a = this.rng() * 6.283185,
       k = Math.sqrt(1 - y * y)
     return out.set(Math.cos(a) * k, y, Math.sin(a) * k)
+  }
+  /** Fragmented door hardware and the spark fan follow the same clock as
+   * the hinges. Nothing here visits the drone, hit or scoring paths. */
+  breach(t: number, p: T.Vector3) {
+    const r = this.rng
+    this.blasts.push({ p: p.clone().add(w.set(0, 0, 0.117)), t, size: 1.946 })
+    for (let i = 0; i < 304; i++) {
+      const direction = i % 4 === 0 ? -1 : 1
+      this.direction(v)
+      v.z = direction * (Math.abs(v.z) * 0.638 + 0.153)
+      v.y += 0.076
+      v.multiplyScalar(2.631 + r() ** 1.54 * 22.293)
+      w.copy(p).addScaledVector(v, 0.009)
+      this.seed(w, v, t + 0.027 * r(), 0.226 + r() * 0.937, 0.012 + r() * 0.024, 'spark')
+    }
+    for (let i = 0; i < 61; i++) {
+      this.direction(v).multiplyScalar(3.616 + r() ** 2 * 9.826)
+      v.z = (i % 3 ? -1 : 1) * (0.627 + Math.abs(v.z) * 0.609)
+      v.y += 2.18
+      w.copy(p).addScaledVector(v, 0.023)
+      this.seed(w, v, t + 0.021 * r(), 1.287 + r() * 1.578, 0.031 + r() ** 2.344 * 0.241, 'chip')
+    }
+    // Buoyant flecks linger in the wake as the operator crosses the threshold.
+    for (let i = 0; i < 83; i++) {
+      w.set((r() - 0.5) * 2.247, 0.298 + r() * 1.571, 14.014 + (r() - 0.5) * 1.637)
+      v.set((r() - 0.454) * 1.84, 0.224 + 1.794 * r(), (r() - 0.619) * 1.793)
+      this.seed(w, v, t + 0.162 + r() * 0.463, 0.637 + 1.619 * r(), 0.011 + 0.023 * r(), 'ember')
+    }
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        w.set(side * 1.325, 0.327 + i * 1.173, 14.04)
+        this.ricochet(t + 0.168 + r() * 0.114, w, q.set(-side, 0.133, 0.672), 0.77, true)
+      }
+    }
   }
   explode(t: number, pod: Vesper, size = 1) {
     const p = pod.root.position
@@ -371,6 +418,18 @@ export class Effects {
             index + phase * 0.794,
           )
         }
+        continue
+      }
+      if (kind === 'ember') {
+        const speed = Math.exp(-seconds * 1.122)
+        v.copy(p).addScaledVector(velocity, 1 - speed)
+        v.x += 0.099 * Math.sin(index + seconds * 4.196)
+        v.y += 0.386 * seconds + 0.067 * Math.sin(seconds * 4.517 + index)
+        const flicker = fade * ramp(0, 0.044, phase) * (0.614 + 0.386 * Math.cos(index + 23.39 * seconds))
+        w.copy(velocity).multiplyScalar(speed * 0.023)
+        w.y += 0.009
+        bill.add(v, size, size * 0.437, 2, 4.769, 0.945, 0.048, flicker, 0, w)
+        bill.add(v, size * 8, size * 8, 0, 1.176, 0.176, 0.016, flicker * 0.517)
         continue
       }
       const chip = kind === 'chip'

@@ -1,6 +1,6 @@
 /** Export an uninterrupted 60 Hz input take with the actual HUD and Web Audio. */
 import assert from 'node:assert/strict'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, writeFile, rename } from 'node:fs/promises'
 import { inChrome } from './chrome.mjs'
 import { color, encode } from './encode.mjs'
 
@@ -136,7 +136,8 @@ const mux = encode([
   'title=ASTRA • Cold Start • Flight deck 07',
   '-metadata',
   'comment=Single scripted playthrough in desktop Chrome. Game visuals, HUD and Web Audio.',
-  name,
+  '.work/reel-final.mp4',
 ])
 await mux.finish()
+await rename('.work/reel-final.mp4', name)
 console.log('Gameplay capture ready', name, frames / fps, 'seconds,', stats.kills, 'drones')

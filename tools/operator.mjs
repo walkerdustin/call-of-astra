@@ -14,6 +14,7 @@ const rubberEdge = rubber(0x15181b)
 const shell = mat(0x42494e, 0.39, 0.57, K.steel, 0.7)
 const watch = mat(0x24292d, 0.301, 0.47, K.steel, 0.65)
 const hot = mat(0xe9601a, 0.61, 0.112, K.webbing, 0.398)
+export { sweep, seam, hide, palm, fabric, ochre, thread, cuff, knuckle, rubberEdge, hot }
 
 function sweep(b, m, points, steps = 22, n = 18, axis = [0, 0, 1], folds = 0) {
   const c = new T.CatmullRomCurve3(points.map(([x, y, z]) => new T.Vector3(x, y, z)))

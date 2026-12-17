@@ -6,7 +6,8 @@ void main(){
   float heading=atan(r.x,-r.z);
   float angle=asin(clamp(r.y,-1.,1.));
   // Mirror the landscape beyond the lab to close the panorama without a seam.
-  float u=1.-abs(mod(heading*.477465+.78,2.)-1.);
+  float arc=heading*(1.5/3.14159265)+sign(heading)*.5*smoothstep(1.79,3.14159265,abs(heading));
+  float u=1.-abs(mod(arc+.78,2.)-1.);
   float v=angle*1.135+.435;
   vec3 ridge=texture2D(mountain,vec2(u,clamp(v,.0,1.))).rgb;
   vec3 color=pow(ridge,vec3(2.25))*1.82;

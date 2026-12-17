@@ -6,6 +6,7 @@ const result = await inChrome(
   async page =>
     page.evaluate(async () => {
       const { stage, director, drill } = game
+      const { introSeconds, opening } = await import('/src/shared.ts')
       const gl = stage.renderer.getContext()
       const debug = gl.getExtension('WEBGL_debug_renderer_info')
       const pixel = new Uint8Array(4)
@@ -29,23 +30,27 @@ const result = await inChrome(
         [1, 'trial'],
         [1.2, 'trial'],
         [1.2, 'opening'],
+        [1.2, 'smoke'],
         [4 / 3, 'trial'],
         [2, 'opening'],
       ]) {
         stage.resize(scale)
         game.menu.show(null)
         director.reset()
-        game.start(false)
-        game.equip = 1
         game.time = 0
-        drill.wave = 2
-        drill.deploy(true)
+        if (name === 'trial') {
+          game.start(false)
+          game.equip = 1
+          drill.wave = 2
+          drill.deploy(true)
+        }
         const durations = []
         const batch = 10,
           count = 12
         const renderFrame = i => {
-          if (name === 'opening') {
-            stage.draw(director.frame(i / 24))
+          if (name !== 'trial') {
+            const offset = name === 'smoke' ? opening.blast + i / 60 : (i * introSeconds) / (count * batch)
+            stage.draw(director.frame(offset))
           } else {
             const t = i * 0.093
             game.play(1 / 60, {

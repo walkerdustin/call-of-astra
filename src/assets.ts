@@ -10,17 +10,27 @@ export interface AssetInfo {
   nodes: Record<string, Anchor>
 }
 export type Model = { meta: AssetInfo; parts: Record<string, T.BufferGeometry> }
-export type Textures = { mountain: T.Texture; concrete: T.Texture; noise: T.Texture; atlas: T.Texture }
+export type Textures = {
+  mountain: T.Texture
+  concrete: T.Texture
+  noise: T.Texture
+  atlas: T.Texture
+  smoke: T.Data3DTexture
+}
 
 const path = (name: string) => file('art/' + name)
 
 /** Decompress in the browser's streaming decoder, then use zero-copy typed views.
  *  tools/bake.py writes 32-byte interleaved vertices with a 4-byte aligned header.
  */
-export async function model(name: string): Promise<Model> {
+async function unpack(name: string) {
   const response = await fetch(path(name + '.pack'))
   if (!response.ok || !response.body) throw Error('Could not load ' + name)
-  const buffer = await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+  return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+}
+
+export async function model(name: string): Promise<Model> {
+  const buffer = await unpack(name)
   const header = new DataView(buffer).getUint32(0, true)
   const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, header))) as AssetInfo
   let offset = header + 4
@@ -58,11 +68,15 @@ export async function textures(): Promise<Textures> {
     t.anisotropy = aniso
     return t
   }
-  const [mountain, concrete, noise, atlas] = await Promise.all([
+  const [mountain, concrete, noise, atlas, volume] = await Promise.all([
     load('ridge', false, 2),
     load('aggregate', true, 8),
     load('patina', true, 4),
     load('stencils', false, 8),
+    unpack('billow'),
   ])
-  return { mountain, concrete, noise, atlas }
+  const smoke = new T.Data3DTexture(new Uint8Array(volume), 72 * 4, 60 * 4, 72 * 4)
+  smoke.minFilter = smoke.magFilter = T.LinearFilter
+  smoke.needsUpdate = true
+  return { mountain, concrete, noise, atlas, smoke }
 }

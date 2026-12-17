@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { accessBridge, bulkhead } from './entrance.mjs'
 import {
   T,
   K,
@@ -350,11 +351,8 @@ function ops() {
 }
 
 function entrance() {
+  bulkhead(b)
   b.at([0, 0, 13.783], [0, PI, 0], () => {
-    b.slab(gunmetal, [0, 4.882, -0.262], [20.15, 9.862, 0.436], 0.015, undefined, 0.415)
-    b.solid([0, 4.83, 0], 20.15, 9.661, 0.32)
-    b.slab(ash, [0, 2.447, 0.066], [8.345, 4.899, 0.312], 0.024)
-    b.at([0, 0, 0.225], undefined, () => gate(b, 5.913, 3.713))
     for (const s of [-1, 1]) {
       const x = s * 6.968
       corrugated(b, [x, 4.877, 0.037], 5.889, 9.776)
@@ -367,8 +365,8 @@ function entrance() {
       b.label('poster', [s * 3.525, 2.122, 0.236], [0.482, 0.831])
       b.label(s > 0 ? 'stow' : 'lift', [x - s * 0.737, 3.432, 0.328], [2.114, 0.394], undefined, 0.55)
       b.box(steel, [x - s * 0.659, 2.797, 0.34], [3.699, 0.063, 0.043])
-      b.box(black, [s * 3.194, 1.383, 0.704], [0.255, 0.345, 0.151], 0.013)
-      b.label('terminal', [s * 3.194, 1.41, 0.783], [0.196, 0.148], undefined, 0.22, 1.46)
+      b.box(black, [s * 3.194, 1.383, 0.305], [0.255, 0.345, 0.151], 0.013)
+      b.label('terminal', [s * 3.194, 1.41, 0.383], [0.196, 0.148], undefined, 0.22, 1.46)
       bumper(b, s * 3.074, 1.161)
     }
     b.slab(iron, [0, 6.377, 0.166], [7.412, 3.131, 0.618], 0.044)
@@ -675,5 +673,6 @@ ops()
 entrance()
 structure()
 equipment()
+accessBridge(b)
 b.piece('exterior', apron)
 b.save()

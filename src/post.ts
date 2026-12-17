@@ -2,6 +2,19 @@ import * as T from 'three'
 import composite from './glsl/composite.frag?raw'
 import shafts from './glsl/shafts.frag?raw'
 import contact from './glsl/contact.frag?raw'
+import billow from './glsl/billow.frag?raw'
+import { random } from './math.ts'
+
+function eddies() {
+  const rng = random(6681)
+  const bytes = new Uint8Array(32 * 32 * 32 * 4)
+  for (let i = 0; i < bytes.length; i++) bytes[i] = rng() * 256
+  const t = new T.Data3DTexture(bytes, 32, 32, 32)
+  t.minFilter = t.magFilter = T.LinearFilter
+  t.wrapS = t.wrapT = t.wrapR = T.RepeatWrapping
+  t.needsUpdate = true
+  return t
+}
 
 const fullScreen = /* glsl */ `
 varying vec2 vUv;
@@ -52,6 +65,8 @@ export class Post {
   fog = hdr(false)
   ao = hdr(false)
   defocus = hdr(false)
+  private cloud = hdr(false)
+  private lit = hdr(false)
   glows = [hdr(false), hdr(false), hdr(false)]
   look = {
     brightness: { value: 0.856 },
@@ -68,12 +83,15 @@ export class Post {
     clarity: { value: 0.124 },
     aoLevel: { value: 1 },
     shock: { value: 0 },
+    plumeAge: { value: -1 },
     rush: { value: 0 },
     cinema: { value: 0 },
   }
   private lens = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   private quad: T.Mesh<T.BufferGeometry, T.ShaderMaterial>
   private volume: T.ShaderMaterial
+  private smoke: T.ShaderMaterial
+  private merge: T.ShaderMaterial
   private occlusion: T.ShaderMaterial
   private inverseFov = new T.Vector4()
   private composite: T.ShaderMaterial
@@ -84,7 +102,7 @@ export class Post {
   })
   private inv = new T.Matrix4()
   private pixel = new T.Vector2()
-  constructor(shared: Record<string, T.IUniform>, samples: number) {
+  constructor(shared: Record<string, T.IUniform>, samples: number, smoke: T.Data3DTexture) {
     this.main.samples = samples
     this.main.depthTexture = new T.DepthTexture(1, 1, T.UnsignedIntType)
     const uniforms = {
@@ -103,6 +121,20 @@ export class Post {
       bloom3: { value: this.glows[2].texture },
     }
     this.volume = fx(shafts, uniforms)
+    this.smoke = fx(billow, { ...uniforms, billow: { value: smoke }, grain: { value: eddies() } })
+    this.merge = fx(
+      `
+      varying vec2 vUv;
+      uniform sampler2D source;
+      uniform sampler2D cloud;
+      void main(){
+        vec3 base=texture2D(source,vUv).rgb;
+        vec4 f=texture2D(cloud,vUv);
+        float spark=smoothstep(1.46,5.63,base.r)*.83;
+        gl_FragColor=vec4(base*(1.-f.a*(1.-spark))+f.rgb,1.);
+      }`,
+      { source: { value: this.main.texture }, cloud: { value: this.cloud.texture } },
+    )
     this.occlusion = fx(contact, uniforms)
     this.composite = fx(composite, uniforms)
     if (samples > 1) this.composite.defines.MULTISAMPLED = 1
@@ -118,6 +150,8 @@ export class Post {
     this.fog.setSize(Math.ceil(w / 3), Math.ceil(h / 3))
     this.ao.setSize(Math.ceil(w / 2), Math.ceil(h / 2))
     this.defocus.setSize(Math.ceil(w / 3), Math.ceil(h / 3))
+    this.cloud.setSize(Math.ceil(w * 0.406), Math.ceil(h * 0.406))
+    this.lit.setSize(w, h)
     this.glows.forEach((g, i) => g.setSize(Math.ceil(w / (2 << i)), Math.ceil(h / (2 << i))))
   }
 
@@ -138,17 +172,24 @@ export class Post {
     }
     pass(this.volume, this.fog)
     pass(this.occlusion, this.ao)
+    let scene = this.main
+    if (this.look.plumeAge.value >= 0 && this.look.plumeAge.value < 2.6) {
+      pass(this.smoke, this.cloud)
+      pass(this.merge, this.lit)
+      scene = this.lit
+    }
+    this.composite.uniforms.source.value = scene.texture
     if (this.look.aperture.value > 0 || this.look.blur.value > 0) {
-      this.blur.uniforms.source.value = this.main.texture
+      this.blur.uniforms.source.value = scene.texture
       this.blur.uniforms.radius.value.set(1.335 / this.main.width, 1.335 / this.main.height)
       this.blur.uniforms.threshold.value = 0
       pass(this.blur, this.defocus)
     }
-    let src = this.main
+    let src = scene
     for (const target of this.glows) {
       this.blur.uniforms.source.value = src.texture
       this.blur.uniforms.radius.value.set(1.12 / src.width, 1.12 / src.height)
-      this.blur.uniforms.threshold.value = src === this.main ? 1 : 0
+      this.blur.uniforms.threshold.value = src === scene ? 1 : 0
       pass(this.blur, target)
       src = target
     }

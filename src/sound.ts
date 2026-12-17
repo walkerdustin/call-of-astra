@@ -2,7 +2,8 @@ import type { Vector3 } from 'three'
 import { file } from './files.ts'
 import type { Contact, Drill, RangeCue } from './drill.ts'
 import type { Player, PlayerEvent } from './player.ts'
-import { clamp } from './math.ts'
+import { clamp, ramp } from './math.ts'
+import { room } from './shared.ts'
 
 const clips = [
   'pulse0',
@@ -32,6 +33,12 @@ const clips = [
   'lift',
   'rotor',
   'deck',
+  'wind',
+  'ice0',
+  'ice1',
+  'ice2',
+  'ice3',
+  'ice4',
   'intro',
   'score',
   'pa-complete',
@@ -66,6 +73,8 @@ export class Sound {
   private active = new Set<Voice>()
   private master?: GainNode
   private deck?: Voice
+  private wind?: Voice
+  private exposure = 0
   private motors: Voice[] = []
   private music?: Voice
   private lastStep = -1
@@ -156,7 +165,8 @@ export class Sound {
     for (const v of this.active) v.source.stop()
     this.active.clear()
     this.motors.length = 0
-    this.music = this.deck = undefined
+    this.music = this.deck = this.wind = undefined
+    this.exposure = 0
     this.scoreLevel = 0
   }
   private play(name: Clip, level: number, side = 0, factor = 1, delay = 0, repeat = false, offset = 0) {
@@ -201,6 +211,7 @@ export class Sound {
     this.stop()
     this.deck = this.play('deck', 0, 0, 1, 0, true)
     this.volume(this.deck, 0.161, 0.21)
+    this.wind = this.play('wind', 0, 0, 1, 0, true)
     for (let i = 0; i < count; i++) {
       const v = this.play('rotor', 0, 0, 1, 0, true, (i * 0.832) % 4.32)
       if (v) this.motors.push(v)
@@ -208,12 +219,20 @@ export class Sound {
   }
   stopDeck() {
     this.volume(this.deck, 0, 0.136)
+    this.volume(this.wind, 0, 0.136)
     const end = (this.context?.currentTime ?? 0) + 0.72
-    for (const loop of [this.deck, this.music, ...this.motors]) loop?.source.stop(end)
+    for (const loop of [this.deck, this.wind, this.music, ...this.motors]) loop?.source.stop(end)
   }
   track(drill: Drill) {
     const c = this.context
     if (!c) return
+    // Crossfade over the doorway. Schedule automation only while crossing.
+    const outside = ramp(room.halfDepth - 2.13, room.halfDepth + 2.18, this.player.position.z)
+    if (!drill.done && outside !== this.exposure) {
+      this.exposure = outside
+      this.volume(this.wind, outside * 0.197, 0.146)
+      this.volume(this.deck, 0.161 * (1 - 0.723 * outside), 0.146)
+    }
     for (const [i, v] of this.motors.entries()) {
       const a = drill.targets[i]
       if (!a.visible) {
@@ -224,7 +243,7 @@ export class Sound {
       const pitch = 0.782 + i * 0.05 + (a.status === 'dropping' ? 0.222 : 0) + Math.min(0.22, 1 / d)
       v.pan.pan.setTargetAtTime(pan, c.currentTime, 0.036)
       v.source.playbackRate.setTargetAtTime(pitch, c.currentTime, 0.06)
-      this.volume(v, Math.min(0.121, 0.387 / (2 + d)), 0.07)
+      this.volume(v, Math.min(0.121, 0.387 / (2 + d)) * (1 - 0.417 * this.exposure), 0.07)
     }
   }
   cue(event: RangeCue, wave: number, pos?: Vector3) {
@@ -253,7 +272,8 @@ export class Sound {
       this.lastStep = (this.lastStep + 1 + Math.floor(Math.random() * 4)) % 5
       const gain = (land ? 0.216 : event === 'step' ? 0.154 : 0.274) * (1 - 0.486 * this.player.crouch)
       const side = this.player.lastStep % 2 ? 0.131 : -0.131
-      this.play(('foot' + this.lastStep) as Clip, gain, side, randomRate(0.102))
+      const floor = this.player.position.z > room.halfDepth + 0.262 ? 'ice' : 'foot'
+      this.play((floor + this.lastStep) as Clip, gain, side, randomRate(0.102))
       return
     }
     const gain = {

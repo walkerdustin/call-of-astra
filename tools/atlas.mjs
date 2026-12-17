@@ -385,6 +385,35 @@ add('switch', 552, 90, () => {
 add('pulse', 240, 104, () => {
   for (let i = 0; i < 6; i++) rect(i * 41, 6, 29, 90)
 })
+add('charge', 169, 90, () => {
+  text('C4', 2, 2, 165, 86)
+})
+add('device', 425, 89, () => {
+  sigil(0, 0, 102)
+  text('A S T R A', 128, 4, 288, 41)
+  micro('B R E A C H   //   0 4', 128, 62, 288, 19, orange)
+})
+add('locked', 582, 86, () => {
+  polygon(
+    [
+      [4, 44],
+      [43, 5],
+      [86, 44],
+      [43, 83],
+    ],
+    orange,
+  )
+  rect(39, 19, 9, 32, ink)
+  rect(39, 57, 9, 9, ink)
+  text('RESTRICTED', 110, 11, 461, 65)
+})
+add('link', 345, 72, () => {
+  micro('L I N K', 2, 4, 176, 64)
+  for (let i = 0; i < 4; i++) rect(209 + i * 36, 44 - i * 14, 25, 24 + i * 14)
+})
+add('armed', 402, 72, () => {
+  micro('A R M E D', 4, 3, 392, 66)
+})
 
 const N = 4096,
   M = 2048,

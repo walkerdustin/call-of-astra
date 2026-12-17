@@ -4,7 +4,7 @@ import { clamp, ramp } from './math.ts'
 import { clock, two } from './menu.ts'
 import type { Player } from './player.ts'
 import { reloadTime } from './player.ts'
-import { room, rounds, type Block } from './shared.ts'
+import { bridge, gate, room, rounds, type Block } from './shared.ts'
 
 const white = '#f7fbfa'
 const orange = '#ff7731'
@@ -129,6 +129,11 @@ export class HUD {
     g.lineWidth = 1.48 / k
     g.strokeStyle = '#d5eff6c4'
     g.strokeRect(-w, -h, 2 * w, 2 * h)
+    const bw = bridge.halfWidth
+    this.rect(-bw, h, bw * 2, bridge.end - h, '#4e6269a8')
+    g.strokeRect(-bw, h, bw * 2, bridge.end - h)
+    // Leave the actual walkable threshold open on the map.
+    this.rect(-gate.halfWidth, h - 0.24, gate.halfWidth * 2, 0.48, '#35474f')
     for (let i = -5; i <= 5; i++) {
       const n = i * 5
       this.rect(n, -40, 0.125, 80, '#b7d0de22')
@@ -181,7 +186,7 @@ export class HUD {
     this.shape([-7.6, 8.6, 0, -10.51, 7.6, 8.6, 0, 5.18], white, '#0b141c', 1.74)
     g.restore()
   }
-  private panel(drill: Drill) {
+  private panel(drill: Drill, crouch: number) {
     const g = this.g
     g.save()
     g.translate(49, 214)
@@ -222,6 +227,16 @@ export class HUD {
       this.shape([0, -100, 123, -100, 123, -70, 0, -70], fills.soft)
       this.text('×' + stats.chain + '  CHAIN', 12, -79, 19, orange)
       this.rect(0, -72, (123 * drill.chainLeft) / 2.725, 2, orange)
+    }
+    if (crouch > 0.05) {
+      // A persistent stance cue is especially useful when X is toggled.
+      const show = ramp(0.05, 0.81, crouch)
+      g.translate(127, -100 + 3 * (1 - show))
+      g.globalAlpha *= show
+      this.rect(0, 0, 90, 30, fills.soft)
+      for (const y of [8, 14])
+        this.shape([8, y, 14, y + 3.4, 20, y, 20, y + 3.2, 14, y + 6.6, 8, y + 3.2], orange)
+      this.text('CROUCHED', 26, 20, 15)
     }
     g.restore()
   }
@@ -312,20 +327,20 @@ export class HUD {
     g.globalAlpha *= alpha * (1 - ramp(7.5, 8, time - this.start))
     g.translate(this.width / 2, 831)
     const hints = [
-      ['WASD', 'MOVE'],
-      ['RMB', 'AIM'],
-      ['LMB', 'FIRE'],
-    ]
-    this.shape([-187, -22, 187, -22, 187, 14, 179, 22, -187, 22], fills.soft)
-    let x = -169
-    for (const [keys, action] of hints) {
-      const w = keys === 'WASD' ? 57 : 47
+      ['WASD', 'MOVE', 57, 128],
+      ['C/X', 'CROUCH', 47, 133],
+      ['RMB', 'AIM', 47, 108],
+      ['LMB', 'FIRE', 47, 89],
+    ] as const
+    this.shape([-247, -22, 247, -22, 247, 14, 239, 22, -247, 22], fills.soft)
+    let x = -229
+    for (const [keys, action, w, advance] of hints) {
       g.strokeStyle = pale
       g.lineWidth = 1
       g.strokeRect(x, -12, w, 24)
       this.text(keys, x + w * 0.5, 5.6, 15, white, 'Plex', 'center')
       this.text(action, x + w + 10, 6, 18)
-      x += keys === 'WASD' ? 141 : 108
+      x += advance
     }
     g.restore()
   }
@@ -337,7 +352,7 @@ export class HUD {
     g.save()
     g.globalAlpha = clamp(ramp(0, 0.348, time - this.start), 0.027, 1)
     this.radar(p, drill, time)
-    this.panel(drill)
+    this.panel(drill, p.crouch)
     this.message(drill, time)
     this.cross(p, time)
     g.restore()

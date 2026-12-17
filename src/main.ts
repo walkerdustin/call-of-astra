@@ -36,7 +36,11 @@ async function boot() {
     return v
   })
   const vesper = model('vesper').then(v => {
-    add(8)
+    add(5)
+    return v
+  })
+  const breach = model('breach').then(v => {
+    add(3)
     return v
   })
   const fonts = Promise.all(
@@ -47,12 +51,12 @@ async function boot() {
   const player = new Player(room.meta.blocks)
   const sound = new Sound(player)
   const decoding = sound.load(() => add(22 / Sound.count))
-  const [images, weapon, drone] = await Promise.all([art, kestrel, vesper, fonts])
+  const [images, weapon, drone, kit] = await Promise.all([art, kestrel, vesper, breach, fonts])
   status.textContent = 'Lighting flight deck'
   const stage = new Stage(view, images, room)
   stage.bakeLighting()
   add(9)
-  const game = new Game(stage, room, weapon, drone, player, sound)
+  const game = new Game(stage, room, weapon, drone, kit, player, sound)
   await decoding
   status.textContent = 'Calibrating range'
   add(9)

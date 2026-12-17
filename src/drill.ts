@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
 import { clamp, damp, mix, ramp, random } from './math.ts'
-import { rounds, type Anchor } from './shared.ts'
+import { hinges, rounds, type Anchor } from './shared.ts'
 import type { Model } from './assets.ts'
 import type { Stage } from './render.ts'
 import type { Player } from './player.ts'
@@ -196,12 +196,14 @@ export class Drill {
   waveAge = 0
   chainLeft = 0
   targets: Target[] = []
-  private obstacles: MeshBVH
+  private obstacles: MeshBVH[]
   private cue: (event: RangeCue, pos?: T.Vector3) => void
   constructor(stage: Stage, room: Model, pod: Model, cue: (event: RangeCue, pos?: T.Vector3) => void) {
     this.cue = cue
     // A compact broad phase for the detailed scenery keeps individual hits cheap.
-    this.obstacles = new MeshBVH(room.parts.hangar, { targetLeafSize: 14, indirect: true })
+    this.obstacles = ['hangar', ...hinges.map(h => h.name), 'ruptured']
+      .filter(name => room.parts[name])
+      .map(name => new MeshBVH(room.parts[name], { targetLeafSize: 14, indirect: true }))
     for (let i = 0; i < Math.max(...rounds); i++) this.targets.push(new Target(i, stage, pod))
   }
   reset() {
@@ -289,7 +291,11 @@ export class Drill {
     return hit
   }
   cast(ray: T.Ray): Contact {
-    const hit = this.obstacles.raycastFirst(ray, T.DoubleSide, 0.061, 82)
+    let hit = null
+    for (const surface of this.obstacles) {
+      const contact = surface.raycastFirst(ray, T.DoubleSide, 0.061, hit?.distance ?? 82)
+      if (contact) hit = contact
+    }
     let d = hit?.distance ?? 74
     let core = false,
       target: Target | null = null

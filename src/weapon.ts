@@ -64,7 +64,7 @@ export class Weapon {
   private digits = new T.CanvasTexture(this.display)
   private shown = -1
   private wrist = new T.Group()
-  private forearm = new T.Vector3()
+  readonly forearm = new T.Vector3()
   private elbow = new T.Vector3()
   private inverse = new T.Quaternion()
   private neutral = new T.Quaternion()

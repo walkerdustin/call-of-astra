@@ -1,5 +1,6 @@
 // Run separately from the GPU tests. Preload each film before starting it
 // so seeking the browser's built-in file viewer cannot double count frames.
+import { introSeconds } from '../src/shared.ts'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -7,10 +8,10 @@ import { pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
 
 const files = [
-  ['Trailer 4K', 3840, 20],
-  ['Hook 4K', 3840, 5],
-  ['Trailer 1080p', 1920, 20],
-  ['Hook 1080p', 1920, 5],
+  ['Trailer 4K', 3840, introSeconds + 15],
+  ['Hook 4K', 3840, introSeconds],
+  ['Trailer 1080p', 1920, introSeconds + 15],
+  ['Hook 1080p', 1920, introSeconds],
   ['Gameplay', 1920, 21.75],
 ]
 const screen = '.work/showreel.html'
@@ -38,7 +39,7 @@ try {
         v.src = src
       })
       const timeout = new Promise((_, reject) =>
-        setTimeout(() => reject(Error('No playback at ' + v.currentTime)), 30000),
+        setTimeout(() => reject(Error('No playback at ' + v.currentTime)), 36000),
       )
       await Promise.race([timeout, loaded])
       const end = new Promise((resolve, reject) => {

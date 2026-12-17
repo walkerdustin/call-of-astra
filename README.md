@@ -1,6 +1,6 @@
 # ASTRA • Cold Start
 
-A first-person drone trial in a sunlit hangar above the Swiss Alps. The five-second opening runs in the same scene you play. Its last shot flows straight into the first wave.
+A first-person drone trial in a sunlit hangar above the Swiss Alps. The 11-second opening starts in first person on a snowy access bridge. A close-up of the Vesper’s iris pulls back through the door’s inspection port into the sprint. The operator plants a C4 pack, moves behind cover, opens the doors with the blast and runs straight into the first wave. All three drones survive the opening. The bridge and damaged doors remain accessible during the trial. Walking back outside brings up the wind and changes the sound of your steps.
 
 ## Play in Chrome
 
@@ -24,17 +24,19 @@ Clear three waves of 3, 4 and 5 Vesper drones. They strafe and fly in from overh
 | Skip the opening | Space or Enter |
 | Play again on the results screen | Enter |
 
+Mouse sensitivity defaults to **0.80×**. Hold **C** or tap **X** to toggle crouch while moving with WASD. A **Crouched** indicator appears above your score. Keep Ctrl released while playing, since Chrome reserves combinations including Ctrl+W and Ctrl+S.
+
 Chrome can release the mouse when you change windows or exit fullscreen. Resume from the pause screen or click the view to recapture. Your preferences and best score stay in Chrome's local storage when available.
 
 The game targets desktop Chrome on Windows with hardware acceleration, WebGL 2 and floating-point color buffers. At 1080p the default 120% render resolution draws at 2304 × 1296. For more headroom on a large display, reduce **Render resolution** in **Settings** or switch off **Floor reflections**. Mouse sensitivity, vertical field of view, walk motion, music, master volume and announcements are adjustable.
 
 ## Trailer and gameplay
 
-- [20-second trailer in 4K](release/Cold%20Start%20-%20Trailer%204K.mp4) · [1080p copy](release/Cold%20Start%20-%20Trailer%201080p.mp4)
-- [Five-second opening in 4K](release/Cold%20Start%20-%20Hook%204K.mp4) · [1080p copy](release/Cold%20Start%20-%20Hook%201080p.mp4) · [48 kHz, 24-bit stereo mix](release/Cold%20Start%20-%20Hook.wav)
+- [26-second trailer in 4K](release/Cold%20Start%20-%20Trailer%204K.mp4) · [1080p copy](release/Cold%20Start%20-%20Trailer%201080p.mp4)
+- [11-second opening in 4K](release/Cold%20Start%20-%20Hook%204K.mp4) · [1080p copy](release/Cold%20Start%20-%20Hook%201080p.mp4) · [48 kHz, 24-bit stereo mix](release/Cold%20Start%20-%20Hook.wav)
 - [Complete 21.75-second trial at 1080p](release/Cold%20Start%20-%20Gameplay.mp4) · [Full-resolution PNG stills](release/Stills)
 
-The movies use 60 fps H.264 video and stereo AAC audio. The opening is 300 frames. For the film export, the renderer samples the scene eight times per frame to accumulate subpixel detail and motion blur.
+The movies use 60 fps H.264 video and stereo AAC audio. The opening is 660 frames. For the film export, the renderer samples the scene eight times per frame to accumulate subpixel detail and motion blur.
 
 The trailer continues directly from the opening through one uninterrupted 12.5-second run. Its HUD fades in after the inspection. A dedicated score accompanies the game sounds, and the final 2.5 seconds show the title. The separate gameplay recording shows another complete trial, including the results screen, with the regular HUD and in-game mix. Both runs use scripted controls, the actual simulation and real scoring. The movies are frame-by-frame exports. The playable build renders live.
 
@@ -56,6 +58,7 @@ Open the loopback address Vite prints. For a release, run `npm.cmd run build`. T
 ### Checks
 
 - `npm.cmd run verify` runs the motion and scoring tests, builds the game and launches isolated Chrome sessions for a full trial, stress tests, and checks of both production versions. The offline test blocks network requests.
+- `npm.cmd run check:opening` samples the camera path at 120 Hz, checks the handoff and nine skips, and tests movement and shots around the threshold.
 - `npm.cmd run profile` measures batched render throughput on the local GPU, including forced readback. The report in `.work/renderer.json` excludes monitor presentation timing.
 - `npm.cmd run playtest -- --pictures` saves review frames in `.work/`.
 - `npm.cmd run check:media` checks the exported video frames, cuts, duration and audio. Run `npm.cmd run check:playback` separately to play the files in headless Chrome and log the browser's dropped-frame counts in `.work/playback.json`.
@@ -80,7 +83,7 @@ npm.cmd run stills
 npm.cmd run check:media
 ```
 
-The art tools construct the geometry, draw stencils and wear maps, and trace 256 samples per shading point with Embree. The two source images used for the mountain backdrop and concrete came from the built-in Image Generation tool. Their exact prompts are in [Art sources](assets/ART.md).
+The art tools construct the geometry, draw stencils and wear maps, and trace 256 samples per shading point with Embree. The smoke generator bakes 64 volumetric frames for the door impact. During the blast the renderer samples the volume against scene depth. The two source images used for the mountain backdrop and concrete came from the built-in Image Generation tool. Their exact prompts are in [Art sources](assets/ART.md).
 
 The sound tools synthesize the score, impacts, movement, motors and ambience. The three PA phrases use Microsoft Zira Desktop through Windows Speech. The film tools use installed Chrome and the FFmpeg binary from `imageio-ffmpeg` or the `FFMPEG` environment variable. The opening export uses `.work/intro.wav` when available and can fall back to the shipped Ogg. Generating the sound first also makes the separate lossless WAV available. The trailer requires the 4K opening. Run the movie exports before extracting stills.
 
