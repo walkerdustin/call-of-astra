@@ -49,8 +49,7 @@ export class Game {
   private lastMenuFrame = 0
   private lastPause = 0
   private pendingSize = false
-  private hasLock = false
-  private free = false
+  private pointer: 'idle' | 'capturing' | 'locked' | 'retry' | 'cursor' = 'idle'
   private captureTicket = 0
   private equip = 0
   private motion = { x: 0, y: 0, dx: 0, dy: 0 }
@@ -173,8 +172,7 @@ export class Game {
   }
   private release() {
     this.captureTicket++
-    this.free = false
-    this.hasLock = false
+    this.pointer = 'idle'
     if (document.pointerLockElement) document.exitPointerLock()
   }
   private lockChanged() {
@@ -183,17 +181,17 @@ export class Game {
         this.release()
         return
       }
-      this.hasLock = true
-      this.free = false
+      this.pointer = 'locked'
       el('notice').hidden = true
-    } else if (this.hasLock) {
-      this.hasLock = false
+    } else if (this.pointer === 'locked') {
       this.pause()
     }
   }
   private async capture() {
     const surface = this.stage.renderer.domElement
     const ticket = ++this.captureTicket
+    const retry = this.pointer === 'retry'
+    this.pointer = 'capturing'
     try {
       if (document.pointerLockElement !== surface) {
         try {
@@ -207,12 +205,19 @@ export class Game {
       if (ticket !== this.captureTicket) return
       // The promise can settle before the queued change event. Record the
       // grant here too, so even an immediate loss of capture pauses play.
-      this.hasLock = true
+      this.pointer = 'locked'
       this.lockChanged()
     } catch {
       if (ticket !== this.captureTicket) return
-      this.free = true
-      notice('Mouse released. Click the view to retry capture or press P to pause.', 2900)
+      // If the browser denies a second gesture, retain basic mouse control.
+      // Pausing and resuming requests full capture again.
+      this.pointer = retry ? 'cursor' : 'retry'
+      notice(
+        retry
+          ? 'Using the visible cursor. Pause and resume to retry mouse capture.'
+          : 'Mouse released. Click the view to retry capture or press P to pause.',
+        4300,
+      )
     }
   }
   private key(e: KeyboardEvent) {
@@ -274,7 +279,11 @@ export class Game {
     document.addEventListener('mousedown', e => {
       if (this.menu.view) return
       e.preventDefault()
-      if (this.free) void this.capture()
+      if (this.pointer === 'retry') {
+        void this.capture()
+        return
+      }
+      if (this.pointer === 'capturing') return
       if (this.mode === 'play' || (this.mode === 'intro' && e.button === 2)) this.input.down('Mouse' + e.button)
     })
     document.addEventListener('mouseup', e => this.input.up('Mouse' + e.button))
@@ -283,7 +292,7 @@ export class Game {
         this.motion.dx = (e.clientX / innerWidth) * 2 - 1
         this.motion.dy = (e.clientY / innerHeight) * 2 - 1
       }
-      if (!this.menu.view && this.mode === 'play' && (this.hasLock || this.free))
+      if (!this.menu.view && this.mode === 'play' && (this.pointer === 'locked' || this.pointer === 'cursor'))
         this.input.motion(e.movementX, e.movementY)
     })
   }
@@ -316,7 +325,8 @@ export class Game {
       this.sound.shot(hit, drill.stats.chain)
     }
   }
-  play(dt: number, control: Controls) {
+  /** Advance the simulation independently of presentation and film sampling. */
+  advance(dt: number, control: Controls) {
     // Substep movement and combat when a frame is missed. Mouse deltas and
     // instant actions belong to the first step of a rendered frame only.
     const steps = Math.max(1, Math.ceil(dt * 60 - 0.00001))
@@ -324,14 +334,17 @@ export class Game {
       this.simulate(dt / steps, control)
       if (!i && steps > 1) control = { ...control, dx: 0, dy: 0, jump: false, reload: false, inspect: false }
     }
-    const { stage, fx, drill, time, player } = this
+    const { stage, fx, drill, time } = this
     fx.begin(time)
     for (const a of drill.targets) fx.drone(a.pod, a.slot)
     fx.finish(time)
     this.sound.track(drill)
     stage.telemetry.refresh(time, drill.wave, drill.remaining)
-    stage.draw(time)
-    this.hud.draw(player, drill, time)
+  }
+  play(dt: number, control: Controls) {
+    this.advance(dt, control)
+    this.stage.draw(this.time)
+    this.hud.draw(this.player, this.drill, this.time)
     if (this.finished > 1.386) this.end()
   }
   frame = (now: number) => {

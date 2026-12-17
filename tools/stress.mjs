@@ -147,6 +147,36 @@ await inChrome(
     ])
     assert.deepEqual(fresh, [0, 32, 0, false])
     console.log('Restart cleared particles, decals, scores and inputs')
+    await pause()
+    // Emulate a browser that blocks pointer lock until a second gesture.
+    const blockCapture = () =>
+      get(() => {
+        game.stage.renderer.domElement.requestPointerLock = () =>
+          Promise.reject(new DOMException('Gesture blocked in test', 'NotAllowedError'))
+      })
+    const allowCapture = () => get(() => delete game.stage.renderer.domElement.requestPointerLock)
+    await blockCapture()
+    await click('restart')
+    await wait(() => game.pointer === 'retry')
+    await allowCapture()
+    await mouse.click(720, 405)
+    await locking()
+    await after(page, 165)
+    assert.deepEqual(await get(() => [game.drill.armed, game.drill.stats.shots]), [false, 0])
+    await pause()
+    await blockCapture()
+    await click('restart')
+    await wait(() => game.pointer === 'retry')
+    await mouse.click(720, 405)
+    await wait(() => game.pointer === 'cursor')
+    assert.equal(await get(() => game.drill.stats.shots), 0)
+    await mouse.click(720, 405)
+    await wait(() => game.drill.stats.shots === 1)
+    await allowCapture()
+    await pause()
+    await press('Enter')
+    await locking()
+    console.log('Capture retry did not fire, cursor fallback and recovery passed')
   },
   { width: 1440, height: 810 },
 )
