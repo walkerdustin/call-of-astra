@@ -25,9 +25,8 @@ const holdKeys = new Set([
   'KeyC',
   'ShiftLeft',
   'ShiftRight',
-  'ControlLeft',
 ])
-const movementKeys = new Set([...holdKeys, 'Space', 'KeyR', 'KeyV'])
+const movementKeys = new Set([...holdKeys, 'KeyX', 'Space', 'KeyR', 'KeyV'])
 const nextFrame = () => new Promise<number>(resolve => requestAnimationFrame(resolve))
 
 export class Game {
@@ -225,6 +224,12 @@ export class Game {
       view = this.menu.view
     if (e.altKey || e.metaKey) return
     if (!view && (movementKeys.has(code) || code === 'Tab')) e.preventDefault()
+    if (e.ctrlKey) {
+      if (!view && !e.repeat && (code === 'ControlLeft' || code === 'ControlRight')) {
+        notice('Release Ctrl. Hold C or tap X to crouch.', 2400)
+      }
+      return
+    }
     if (e.repeat) return
     if (code === 'KeyF') void this.menu.fullscreen()
     else if (code === 'KeyM') this.menu.mute()

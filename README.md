@@ -15,7 +15,7 @@ Clear three waves of 3, 4 and 5 Vesper drones. They strafe and fly in from overh
 | Move and look | WASD or arrow keys, mouse |
 | Aim and fire | Hold right mouse, click or hold left mouse |
 | Sprint | Hold Shift while moving forward |
-| Crouch and jump | Hold C or left Ctrl, Space to jump |
+| Crouch and jump | Hold C or tap X to toggle crouch, Space to jump |
 | Reload and inspect | R, V |
 | Hide or show HUD | H |
 | Pause and resume | P or Esc |

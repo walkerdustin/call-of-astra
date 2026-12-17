@@ -1,6 +1,6 @@
 // Browser-side input choreography for a continuous gameplay capture.
 // Only controls enter Game.play. Pose, spread, impacts and score are simulated.
-import { idle } from '../src/input.ts'
+import { idle, turnSpeed } from '../src/input.ts'
 import { clamp, ease, mix, ramp } from '../src/math.ts'
 
 const timeline = [
@@ -124,7 +124,7 @@ export class Operator {
         0.004 * weight * Math.sin(13 * t)
       if (t > time + 0.571) throw Error('Could not clear wave ' + wave + ' target ' + slot + ' at ' + t)
     }
-    const factor = 0.0018 * mix(1, 0.604, p.aim)
+    const factor = turnSpeed(p.aim, this.game.menu.options.sensitivity)
     c.dx = Math.round((p.yaw - yaw) / factor)
     c.dy = Math.round((p.pitch - pitch) / factor)
     return c

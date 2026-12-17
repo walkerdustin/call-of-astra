@@ -12,6 +12,11 @@ export interface Controls {
   reload: boolean
 }
 
+export const defaultSensitivity = 0.8
+export function turnSpeed(aim: number, sensitivity = defaultSensitivity) {
+  return 0.0018 * sensitivity * (1 - 0.396 * aim)
+}
+
 export function idle(): Controls {
   return {
     ahead: 0,
@@ -32,9 +37,15 @@ export function idle(): Controls {
 export class Input {
   held = new Set<string>()
   private pressed = new Set<string>()
+  private crouched = false
   private dx = 0
   private dy = 0
   down(code: string) {
+    if (this.held.has(code)) return
+    // Let the player take over a toggled crouch with a hold, then stand
+    // on release. Neither binding needs a browser shortcut modifier.
+    if (code === 'KeyX') this.crouched = !this.crouched
+    if (code === 'KeyC') this.crouched = false
     this.held.add(code)
     this.pressed.add(code)
   }
@@ -48,6 +59,7 @@ export class Input {
   clear() {
     this.held.clear()
     this.pressed.clear()
+    this.crouched = false
     this.dx = this.dy = 0
   }
   sample(): Controls {
@@ -60,7 +72,7 @@ export class Input {
       dy: this.dy,
       run: held('ShiftLeft') || held('ShiftRight'),
       jump: pressed('Space'),
-      crouch: held('KeyC') || held('ControlLeft'),
+      crouch: this.crouched || held('KeyC'),
       inspect: pressed('KeyV'),
       shoot: held('Mouse0') || pressed('Mouse0'),
       aim: held('Mouse2'),

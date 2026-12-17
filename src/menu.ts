@@ -1,4 +1,5 @@
 import { accuracy, grade, type Results } from './drill.ts'
+import { defaultSensitivity } from './input.ts'
 import { clamp } from './math.ts'
 
 export const el = (id: string) => document.getElementById(id)!
@@ -11,7 +12,7 @@ export function clock(t: number, decimal = false) {
 const preferencesKey = 'astra.cold-start.preferences'
 const bestKey = 'astra.cold-start.high-score'
 const defaults = {
-  sensitivity: 1,
+  sensitivity: defaultSensitivity,
   field: 63,
   bob: 100,
   scale: 120,
@@ -38,7 +39,7 @@ const bindings = [
   ['Look', 'Mouse'],
   ['Sprint', 'Hold Shift'],
   ['Fire', 'LMB'],
-  ['Crouch', 'Hold C'],
+  ['Crouch', 'Hold C / Toggle X'],
   ['Aim', 'Hold RMB'],
   ['Jump', 'Space'],
   ['Reload', 'R'],
@@ -70,7 +71,9 @@ function save(key: string, value: string) {
 function settings(): Preferences {
   const values = { ...defaults }
   try {
-    const data = JSON.parse(read(preferencesKey) ?? '{}') as Partial<Preferences>
+    const data = JSON.parse(read(preferencesKey) ?? '{}') as Partial<Preferences> & { version?: number }
+    // Earlier builds wrote the old default even when only audio was changed.
+    if (!data.version && data.sensitivity === 1) delete data.sensitivity
     for (const [id, , min, max] of fields) {
       const v = data[id]
       if (typeof defaults[id] === 'number' && typeof v === 'number' && Number.isFinite(v)) {
@@ -168,7 +171,7 @@ export class Menu {
     el('full-label').textContent = document.fullscreenElement ? 'Windowed' : 'Fullscreen'
   }
   private changed(id?: Option) {
-    save(preferencesKey, JSON.stringify(this.options))
+    save(preferencesKey, JSON.stringify({ version: 2, ...this.options }))
     this.icons()
     this.change(id)
   }

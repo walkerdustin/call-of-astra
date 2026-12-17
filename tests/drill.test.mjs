@@ -49,6 +49,48 @@ test('opposite directions cancel and multiple bindings do not double the movemen
   assert.deepEqual(i.sample(), { ...idle(), side: -1 })
 })
 
+test('crouch holds and toggles combine with all four movement keys without Ctrl', () => {
+  for (const [key, ahead, side] of [
+    ['KeyW', 1, 0],
+    ['KeyA', 0, -1],
+    ['KeyS', -1, 0],
+    ['KeyD', 0, 1],
+  ]) {
+    const input = new Input()
+    input.down(key)
+    const moving = { ...idle(), ahead, side }
+    input.down('ControlLeft')
+    assert.deepEqual(input.sample(), moving)
+    input.up('ControlLeft')
+    input.down('KeyC')
+    assert.deepEqual(input.sample(), { ...moving, crouch: true })
+    input.up('KeyC')
+    assert.deepEqual(input.sample(), moving)
+    input.down('KeyX')
+    input.down('KeyX')
+    input.up('KeyX')
+    assert.deepEqual(input.sample(), { ...moving, crouch: true })
+    assert.equal(input.sample().crouch, true)
+    input.down('KeyX')
+    assert.deepEqual(input.sample(), moving)
+    input.up('KeyX')
+    input.down('KeyX')
+    input.clear()
+    assert.deepEqual(input.sample(), idle())
+  }
+})
+
+test('default mouse response is 20% lower at hip and through the sight', () => {
+  for (const aim of [false, true]) {
+    const p = new Player([])
+    p.aimT = p.aim = Number(aim)
+    p.tick(1 / 60, { ...idle(), aim, dx: 100 })
+    close(p.yaw, -0.144 * (aim ? 0.604 : 1))
+    p.tick(1 / 60, { ...idle(), aim, dx: -80 }, 1)
+    close(p.yaw, 0)
+  }
+})
+
 test('repeated aim reversals keep camera changes bounded and settle fully', () => {
   for (const hz of [60, 120, 165, 240]) {
     const p = new Player([]),

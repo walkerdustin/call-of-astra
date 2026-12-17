@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { Spring, bell, clamp, damp, ease, mix } from './math.ts'
 import { capacity, room, type Block } from './shared.ts'
-import type { Controls } from './input.ts'
+import { turnSpeed, type Controls } from './input.ts'
 
 const radius = 0.321
 export const reloadTime = 1.52
@@ -98,7 +98,7 @@ export class Player {
     ])
       spring.reset()
   }
-  tick(dt: number, c: Controls, sensitivity = 1) {
+  tick(dt: number, c: Controls, sensitivity?: number) {
     this.yawImpulse.update(dt)
     this.pitchImpulse.update(dt)
     this.kick.update(dt)
@@ -106,7 +106,7 @@ export class Player {
     this.impact.update(dt)
     this.jumpSpring.update(dt)
     this.heel.update(dt)
-    const factor = 0.0018 * sensitivity * mix(1, 0.604, this.aim)
+    const factor = turnSpeed(this.aim, sensitivity)
     const dx = c.dx * factor,
       dy = c.dy * factor
     this.yaw -= dx
