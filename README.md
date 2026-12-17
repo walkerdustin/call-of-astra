@@ -17,12 +17,14 @@ Clear three waves of 3, 4 and 5 Vesper drones. They strafe and fly in from overh
 | Sprint | Hold Shift while moving forward |
 | Crouch and jump | Hold C or tap X to toggle crouch, Space to jump |
 | Reload and inspect | R, V |
-| Hide or show HUD | H |
+| Hide or show the HUD and FPS counter | H |
 | Pause and resume | P or Esc |
 | Toggle fullscreen and audio | F, M |
 | Show controls in a menu | K |
 | Skip the opening | Space or Enter |
 | Play again on the results screen | Enter |
+
+The gray **FPS** counter in the top-right updates twice a second. The title screen caps rendering at about 30 FPS to reduce GPU usage. The opening and gameplay run at full speed.
 
 Mouse sensitivity defaults to **0.80×**. Hold **C** or tap **X** to toggle crouch while moving with WASD. A **Crouched** indicator appears above your score. Keep Ctrl released while playing, since Chrome reserves combinations including Ctrl+W and Ctrl+S.
 

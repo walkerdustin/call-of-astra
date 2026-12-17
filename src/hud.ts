@@ -1,7 +1,7 @@
 import type { Contact, Drill } from './drill.ts'
 import { targetCount } from './drill.ts'
 import { clamp, ramp } from './math.ts'
-import { clock, two } from './menu.ts'
+import { clock, el, two } from './menu.ts'
 import type { Player } from './player.ts'
 import { reloadTime } from './player.ts'
 import { bridge, gate, room, rounds, type Block } from './shared.ts'
@@ -23,7 +23,10 @@ type Text = 'Teko' | 'Plex' | 'Barlow'
  * exactly aligned with the optical axis, even at fractional render scales.
  */
 export class HUD {
-  enabled = true
+  private enabled = true
+  private fps = el('fps')
+  private sampleStart?: number
+  private frames = 0
   private canvas: HTMLCanvasElement
   private g: CanvasRenderingContext2D
   private blocks: Block[]
@@ -52,6 +55,28 @@ export class HUD {
     this.last = -10
     this.start = time
     this.armedAt = -1
+  }
+  toggle() {
+    this.enabled = !this.enabled
+    this.fps.hidden = !this.enabled
+  }
+  resetFps() {
+    this.sampleStart = undefined
+    this.frames = 0
+    this.fps.textContent = ''
+  }
+  // Use real frame intervals, independent of the simulation's clamped time.
+  countFrame(now: number) {
+    if (this.sampleStart === undefined) {
+      this.sampleStart = now
+      return
+    }
+    this.frames++
+    const elapsed = now - this.sampleStart
+    if (elapsed < 500) return
+    this.fps.textContent = Math.round((1000 * this.frames) / elapsed) + ' FPS'
+    this.sampleStart = now
+    this.frames = 0
   }
   shot(hit: Contact, time: number) {
     if (!hit.drone) return

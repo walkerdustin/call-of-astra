@@ -131,6 +131,7 @@ export class Game {
   private enter(intro: boolean) {
     this.sound.unlock()
     this.mix()
+    this.hud.resetFps()
     this.input.clear()
     this.menu.show(null)
     this.capture()
@@ -156,6 +157,7 @@ export class Game {
   private pause() {
     if (this.menu.view) return
     this.input.clear()
+    this.hud.resetFps()
     this.sound.pause()
     this.lastPause = performance.now()
     this.panel.hidden = true
@@ -261,7 +263,7 @@ export class Game {
       // Carry a held movement into play without buffering jumps or shots.
       else if (holdKeys.has(code)) this.input.down(code)
     } else if (code === 'KeyH') {
-      this.hud.enabled = !this.hud.enabled
+      this.hud.toggle()
     } else if (movementKeys.has(code)) {
       this.input.down(code)
     }
@@ -284,6 +286,7 @@ export class Game {
     window.addEventListener('blur', () => this.pause())
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.pause()
+      else this.hud.resetFps()
     })
     document.addEventListener('pointerlockchange', () => this.lockChanged())
     document.addEventListener('contextmenu', e => {
@@ -313,6 +316,7 @@ export class Game {
   private end() {
     this.mode = 'report'
     this.panel.hidden = true
+    this.hud.resetFps()
     this.menu.result(this.drill.stats)
     this.release()
     this.input.clear()
@@ -370,6 +374,7 @@ export class Game {
       if (resized || now - this.lastMenuFrame >= 32.2) {
         this.poster(Math.min(0.115, (now - this.lastMenuFrame) * 0.001))
         this.lastMenuFrame = now
+        this.hud.countFrame(now)
       }
     } else if (this.menu.view) {
       if (resized) this.stage.draw(this.time)
@@ -383,6 +388,7 @@ export class Game {
     } else if (this.mode === 'play') {
       this.play(Math.min(dt, 0.164), this.input.sample())
     }
+    if (!this.menu.view) this.hud.countFrame(now)
     requestAnimationFrame(this.frame)
   }
 }

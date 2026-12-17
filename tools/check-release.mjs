@@ -31,6 +31,7 @@ async function check(page) {
   }
   const offline = page.url().startsWith('file:')
   const label = offline ? 'portable' : 'web'
+  const fps = page.locator('#fps')
   const state = await page.evaluate(() => ({
     injected: 'game' in window,
     width: document.querySelector('#view').width,
@@ -63,6 +64,8 @@ async function check(page) {
   await after(page, 381)
   await page.mouse.down({ button: 'right' })
   await after(page, 292)
+  assert.match(await fps.textContent(), /^[1-9]\d* FPS$/)
+  assert.equal(await fps.isVisible(), true)
   if (keep) await snapshot(page, label + '-optic')
   await page.mouse.down()
   await after(page, 27)
@@ -71,12 +74,16 @@ async function check(page) {
   await after(page, 484)
   await key('p')
   await wait(() => !document.querySelector('#pause').hidden && !document.pointerLockElement)
+  assert.equal(await fps.textContent(), '')
   assert.match(await page.locator('#pause-text').textContent(), /1 drone/)
   await enter('#resume')
+  await fps.waitFor({ state: 'visible', timeout: 3000 })
   await key('h')
   await wait(() => document.querySelector('#hud').hidden)
+  assert.equal(await fps.isVisible(), false)
   await key('h')
   await wait(() => !document.querySelector('#hud').hidden)
+  assert.equal(await fps.isVisible(), true)
   await key('v')
   await after(page, 1104)
   if (keep) await snapshot(page, label + '-inspect')

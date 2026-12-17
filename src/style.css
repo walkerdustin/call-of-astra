@@ -53,8 +53,21 @@ main,
   height: 100%;
 }
 #view,
-#hud {
+#hud,
+#fps {
   pointer-events: none;
+}
+#fps {
+  position: fixed;
+  top: 0.9vh;
+  right: 1.2vh;
+  color: #bfbfbf;
+  font:
+    500 clamp(12px, 1.48vh, 24px) / 1.2 Plex,
+    monospace;
+  text-shadow:
+    0 1px 2px #000,
+    0 0 3px #000a;
 }
 svg {
   flex-shrink: 0;
