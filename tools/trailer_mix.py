@@ -147,7 +147,7 @@ def final_chord():
 def render(version):
     master = work / "intro.wav"
     intro = sf.read(master)[0] if master.exists() else clip("intro")
-    assert intro.shape == (11 * RATE, 2)
+    assert intro.shape == (10 * RATE, 2)
     raw = np.fromfile(work / (version + "-stage.f32"), dtype="<f4").reshape(-1, 2)
     performance = raw[: 15 * RATE].copy()
     times = seconds(15)

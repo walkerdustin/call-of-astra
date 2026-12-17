@@ -11,13 +11,6 @@ import type { Model } from './assets.ts'
 
 // Camera position, pitch, yaw, roll, vertical field. All positions are in
 // hangar space. The approach, cover and return pass share one continuous rail.
-const outside = track(
-  [0, -1.05, 1.582, 23.577, 0.238, 0.574, -0.082, 64.7],
-  [0.269, -0.947, 1.661, 23.219, 0.189, 0.231, -0.053, 63.213],
-  [0.607, -0.659, 1.67, 22.764, 0.109, -0.062, 0.018, 57.143],
-  [0.878, -0.511, 1.608, 22.381, 0.08, -0.093, 0.024, 52.64],
-  [1.01, -0.414, 1.614, 22.173, 0.078, -0.084, 0.018, 50.332],
-)
 const cross = track(
   [pull.join, 0.497, 1.927, 15.954, 0.019, 0.043, 0.039, 67],
   [3.603, 0.213, 1.622, 20.902, 0.058, 0.027, -0.036, 65.53],
@@ -95,9 +88,8 @@ export class Entry {
   pov(t: number, field: number) {
     const { stage: s, player: p, gun, fx } = this,
       c = s.camera
-    const start = t < opening.iris,
-      blend = start ? 1 : ramp(pull.join, pull.run, t)
-    const [x, y, z, rx, ry, rz, fov] = start ? outside(t) : cross(t)
+    const blend = ramp(pull.join, pull.run, t)
+    const [x, y, z, rx, ry, rz, fov] = cross(t)
     const landing = bell(t, 5.155, 0.096),
       slap = bell(t, 5.584, 0.049)
     const stop = handoff(t)
@@ -106,18 +98,11 @@ export class Entry {
     // the player, including when a custom field of view is selected.
     const shock = age < 0 ? 0 : Math.exp(-age * 5.61) * (1 - stop)
     const blast = age < 0 ? 0 : Math.exp(-age * 15.46) * (1 - stop)
-    const pace = start
-      ? 0.327
-      : ramp(3.509, 3.944, t) * (1 - ramp(4.895, 5.287, t)) +
-        0.672 * ramp(6.142, 6.51, t) * (1 - ramp(6.817, 7.26, t)) +
-        ramp(8.569, 9.085, t) * (1 - ramp(9.941, 10.767, t))
-    const stride = start
-      ? t * 6.858 - 1.727
-      : t < 6
-        ? (t - 3.791) * 9.59
-        : t < 8
-          ? (t - 6.517) * 8.046
-          : (t - 8.983) * 9.322
+    const pace =
+      ramp(3.509, 3.944, t) * (1 - ramp(4.895, 5.287, t)) +
+      0.672 * ramp(6.142, 6.51, t) * (1 - ramp(6.817, 7.26, t)) +
+      ramp(8.569, 9.085, t) * (1 - ramp(9.941, 10.767, t))
+    const stride = t < 6 ? (t - 3.791) * 9.59 : t < 8 ? (t - 6.517) * 8.046 : (t - 8.983) * 9.322
     const bob = Math.cos(stride * 2)
     const lean = Math.sin(stride)
     const recoil = shock * Math.sin(age * 27.3)
@@ -151,11 +136,9 @@ export class Entry {
     c.updateMatrixWorld()
     p.walking = pace
     // Keep the optic above the lower matte during the two sprints.
-    p.sprint = start ? 0.086 : pace * 0.711
+    p.sprint = pace * 0.711
     p.stride = stride
-    const equip = start
-      ? 0.683 + 0.317 * ramp(-0.132, 0.547, t)
-      : ramp(3.524, 3.955, t) * (1 - ramp(4.451, 5.073, t)) + ramp(8.364, 9.158, t)
+    const equip = ramp(3.524, 3.955, t) * (1 - ramp(4.451, 5.073, t)) + ramp(8.364, 9.158, t)
     s.hands.visible = equip > 0.001
     if (s.hands.visible) {
       gun.pose(s, t, p, equip)
@@ -174,21 +157,18 @@ export class Entry {
     const s = this.stage,
       l = s.post.look,
       u = s.shared
-    const age = t - opening.blast,
-      open = t < opening.iris
+    const age = t - opening.blast
     const focus = ramp(4.843, 5.252, t) * (1 - ramp(6.142, 6.736, t))
     const remote = ramp(6.946, 7.132, t) * (1 - ramp(7.363, 7.584, t))
     const stop = handoff(t)
     const rack = ramp(3.35, 3.713, t)
-    l.fade.value = open ? 1 - ramp(0, 0.098, t) : 0
     l.scatter.value = mix(l.scatter.value, 0.523 + 0.127 * stop, blend)
     l.brightness.value = mix(l.brightness.value, 0.808 - 0.126 * shock + 0.048 * stop + 0.032 * focus, blend)
-    l.aperture.value = open
-      ? 4.3
-      : mix(4.3, 1.3, rack) * ramp(pull.join, 3.525, t) * (1 - stop) + focus * 5.7 + remote * 8.75
+    l.aperture.value =
+      mix(4.3, 1.3, rack) * ramp(pull.join, 3.525, t) * (1 - stop) + focus * 5.7 + remote * 8.75
     const distance = Math.max(0.417, s.camera.position.z - strike.z - 0.058)
     const pack = mix(0.286, distance, ramp(5.312, 5.547, t))
-    l.focus.value = open ? 8.97 : mix(mix(12, mix(distance, pack, ramp(4.861, 5.142, t)), rack), 0.267, remote)
+    l.focus.value = mix(mix(12, mix(distance, pack, ramp(4.861, 5.142, t)), rack), 0.267, remote)
     l.chroma.value += 1.973 * shock + bell(t, 5.579, 0.052) * 0.475
     l.rush.value += 0.428 * shock + 0.26 * bell(t, 9.533, 0.29)
     l.shock.value = age > 0 && age < 0.466 ? age / 0.466 : 0

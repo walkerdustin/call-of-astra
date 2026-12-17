@@ -47,6 +47,10 @@
         <symbol id="double" viewBox="0 0 24 24">
           <path fill="currentColor" d="m2 3 12 9-12 9Zm11 0 11 9-11 9Z" />
         </symbol>
+        <symbol id="film" viewBox="0 0 24 24">
+          <path fill="none" stroke="currentColor" stroke-width="2" d="M3 9A9 9 0 1 1 4 17M3 3V9H9" />
+          <path fill="currentColor" d="M10 7.5 17 12 10 16.5Z" />
+        </symbol>
         <symbol id="speaker" viewBox="0 0 24 24">
           <path fill="currentColor" d="M2 9H6L13 3V21L6 15H2Z" />
           <path fill="none" stroke="currentColor" stroke-width="2" d="M16 8Q20 12 16 16M19 5Q26 12 19 19" />
@@ -116,6 +120,9 @@
           <button id="quick" class="text-button">
             <svg><use href="#double" /></svg>Play without intro
           </button>
+          <button class="text-button watch">
+            <svg><use href="#film" /></svg>Replay intro <kbd>I</kbd>
+          </button>
         </nav>
         <div id="personal" hidden>Personal best <strong id="personal-score"></strong></div>
       </div>
@@ -131,6 +138,7 @@
             ></kbd>
           </button>
           <button id="restart" class="text-button">Restart trial</button>
+          <button id="stop-replay" class="text-button" hidden>End replay</button>
           <button class="text-button home-button">Main menu</button>
         </nav>
       </div>
@@ -165,6 +173,9 @@
             <kbd
               >Enter <svg><use href="#enter" /></svg
             ></kbd>
+          </button>
+          <button class="text-button watch">
+            <svg><use href="#film" /></svg>Replay intro <kbd>I</kbd>
           </button>
           <button class="text-button home-button">Main menu</button>
         </nav>

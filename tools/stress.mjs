@@ -74,7 +74,7 @@ await inChrome(
     assert.equal(await get(() => game.cinematic), t)
     await press('Enter')
     await locking()
-    await page.waitForFunction(t => game.cinematic > t, opening.blast + 0.131, {
+    await page.waitForFunction(t => game.cinematic > t, opening.blast - opening.iris + 0.131, {
       timeout: (opening.blast + 2) * 1000,
     })
     await pause()
@@ -118,22 +118,32 @@ await inChrome(
     console.log('Paused intro stayed frozen, held forward carried through, no buffered shot', lens)
     await pause()
     await page.locator('#pause .home-button').click()
-    // Reproduce preferences written by the previous release, which included
-    // sensitivity 1 even when only a video option had changed.
-    await get(() => {
-      const storage = 'astra.cold-start.preferences'
-      const old = JSON.parse(localStorage.getItem(storage))
-      delete old.version
-      old.sensitivity = 1
-      localStorage.setItem(storage, JSON.stringify(old))
-    })
-    await page.reload({ waitUntil: 'domcontentloaded' })
-    await wait(() => document.body.classList.contains('loaded'), 15000)
-    assert.deepEqual(
-      await get(() => [game.menu.options.field, game.menu.options.scale, game.stage.reflection]),
-      [85, 60, false],
-    )
-    assert.equal(await get(() => game.menu.options.sensitivity), 0.8)
+    // Both earlier defaults move to 1.0, as does a saved 0.30. A custom
+    // speed stays proportional, and none of these migrations touch video.
+    for (const [version, sensitivity, expected] of [
+      [undefined, 1, 1],
+      [2, 0.8, 1],
+      [2, 0.3, 1],
+      [2, 0.45, 1.5],
+    ]) {
+      await page.evaluate(
+        ([version, sensitivity]) => {
+          const storage = 'astra.cold-start.preferences'
+          const old = JSON.parse(localStorage.getItem(storage))
+          localStorage.setItem(storage, JSON.stringify({ ...old, version, sensitivity }))
+        },
+        [version, sensitivity],
+      )
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      await wait(() => document.body.classList.contains('loaded'), 15000)
+      assert.deepEqual(
+        await get(() => [game.menu.options.field, game.menu.options.scale, game.stage.reflection]),
+        [85, 60, false],
+      )
+      assert.equal(await get(() => game.menu.options.sensitivity), expected)
+      assert.equal(await page.locator('#set-sensitivity + output').textContent(), expected.toFixed(1) + '×')
+    }
+    console.log('Saved 0.30 and legacy defaults migrated to 1.0, custom settings preserved')
     await click('settings')
     await click('defaults')
     await press('Escape')
@@ -145,7 +155,7 @@ await inChrome(
     await after(page, 319)
     const programs = await get(() => game.stage.renderer.info.programs.length)
     // Look at the deck, then keep the trigger held through two full cell cycles.
-    await mouse.move(quick.x + quick.width / 2, quick.y + quick.height / 2 + 394)
+    await mouse.move(quick.x + quick.width / 2, quick.y + quick.height / 2 + 1050)
     await wait(() => game.player.pitch < -0.45)
     await mouse.down()
     await wait(() => game.drill.stats.shots >= 80, 14500)
@@ -209,6 +219,35 @@ await inChrome(
     await press('Enter')
     await locking()
     console.log('Capture retry did not fire, cursor fallback and recovery passed')
+    await wait(() => game.keyboard.locked)
+    await pause()
+    // Keep the game playable on a refused grant. A subsequent Ctrl gesture
+    // should restore protected movement and dismiss the windowed warning.
+    await get(() => {
+      navigator.keyboard.lock = () => Promise.reject(new DOMException('Denied in test', 'NotAllowedError'))
+    })
+    await press('Enter')
+    await locking()
+    await wait(() => !game.keyboard.locked && !document.querySelector('#notice').hidden)
+    assert.match(await page.locator('#notice').textContent(), /Use C or X/)
+    await key.down('c')
+    await wait(() => game.player.crouch > 0.9)
+    await key.up('c')
+    await wait(() => game.player.crouch < 0.1)
+    await get(() => delete navigator.keyboard.lock)
+    await key.down('w')
+    await key.down('ControlLeft')
+    await wait(() => game.keyboard.locked && game.player.crouch > 0.9 && game.player.velocity.z < -1)
+    assert.equal(await page.locator('#notice').isVisible(), false)
+    await key.up('w')
+    await press('p')
+    await key.up('ControlLeft')
+    await wait(() => game.menu.view === 'pause' && !document.pointerLockElement && !game.keyboard.locked)
+    await press('Enter')
+    await locking()
+    await wait(() => game.keyboard.locked && game.player.crouch < 0.05)
+    assert.equal(await get(() => game.input.held.size), 0)
+    console.log('Keyboard denial, C fallback, Ctrl recovery, pause while crouching and key release passed')
   },
   { width: 1440, height: 810 },
 )

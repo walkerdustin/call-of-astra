@@ -26,7 +26,7 @@ async function check(page) {
   const wait = func => page.waitForFunction(func, undefined, { timeout: (introSeconds + 3) * 1000 })
   const enter = async selector => {
     await page.locator(selector).click()
-    await wait(() => !!document.pointerLockElement)
+    await wait(() => !!document.pointerLockElement && !!document.fullscreenElement && window.lockLog.granted)
     await wait(() => !document.querySelector('#hud').hidden)
   }
   const offline = page.url().startsWith('file:')
@@ -48,8 +48,48 @@ async function check(page) {
   }
   await after(page, 311)
   if (keep) await snapshot(page, label + '-title')
-  await key('f')
-  await wait(() => !!document.fullscreenElement)
+  // Observe the actual Keyboard Lock grant in Chrome. Synthetic key input
+  // alone can reach a page even when reserved browser chords would not.
+  await page.evaluate(() => {
+    const keyboard = navigator.keyboard
+    const lock = keyboard.lock.bind(keyboard),
+      unlock = keyboard.unlock.bind(keyboard)
+    const keys = (window.lockLog = { granted: false, locks: 0, releases: 0, stopped: [] })
+    keyboard.lock = async codes => {
+      await lock(codes)
+      keys.granted =
+        !!document.fullscreenElement && ['KeyW', 'KeyA', 'KeyS', 'KeyD'].every(code => codes.includes(code))
+      keys.locks++
+    }
+    keyboard.unlock = () => {
+      unlock()
+      keys.granted = false
+      keys.releases++
+    }
+    window.addEventListener('keydown', e => {
+      if (e.ctrlKey && e.defaultPrevented) keys.stopped.push(e.code)
+    })
+  })
+  if (offline) {
+    await key('f')
+    await wait(() => !!document.fullscreenElement)
+  } else {
+    const start = Date.now()
+    await page.locator('#home .watch').click()
+    await wait(() => document.querySelector('#overlay').hidden)
+    await after(page, 520)
+    assert.ok(await page.evaluate(() => !document.pointerLockElement && !window.lockLog.locks))
+    if (keep) await snapshot(page, label + '-iris')
+    await wait(() => !document.querySelector('#overlay').hidden && !document.querySelector('#home').hidden)
+    const elapsed = Date.now() - start
+    assert.ok(elapsed > introSeconds * 1000 - 200 && elapsed < introSeconds * 1000 + 1300)
+    assert.equal(await page.evaluate(() => window.lockLog.locks), 0)
+    await key('i')
+    await wait(() => document.querySelector('#overlay').hidden)
+    await key('Space')
+    await wait(() => !document.querySelector('#overlay').hidden && !document.querySelector('#home').hidden)
+    console.log('Home replay returned to the menu on completion and skip, no input capture', elapsed, 'ms')
+  }
   await key('m')
   await wait(() => document.querySelector('#audio-label').textContent === 'Audio off')
   await key('m')
@@ -76,7 +116,36 @@ async function check(page) {
   await wait(() => !document.querySelector('#pause').hidden && !document.pointerLockElement)
   assert.equal(await fps.textContent(), '')
   assert.match(await page.locator('#pause-text').textContent(), /1 drone/)
+  assert.deepEqual(
+    await page.evaluate(() => [window.lockLog.granted, window.lockLog.locks, window.lockLog.releases]),
+    [false, 1, 1],
+  )
   await enter('#resume')
+  for (const [ctrl, directions] of [
+    ['ControlLeft', 'ws'],
+    ['ControlRight', 'ad'],
+  ]) {
+    await page.keyboard.down(ctrl)
+    for (const direction of directions) await key(direction)
+    await page.keyboard.up(ctrl)
+  }
+  assert.deepEqual(await page.evaluate(() => window.lockLog.stopped), [
+    'ControlLeft',
+    'KeyW',
+    'KeyS',
+    'ControlRight',
+    'KeyA',
+    'KeyD',
+  ])
+  assert.deepEqual(
+    await page.evaluate(() => [
+      window.lockLog.granted,
+      window.lockLog.locks,
+      window.lockLog.releases,
+      !!document.pointerLockElement,
+    ]),
+    [true, 2, 1, true],
+  )
   await fps.waitFor({ state: 'visible', timeout: 3000 })
   await key('h')
   await wait(() => document.querySelector('#hud').hidden)
@@ -89,18 +158,20 @@ async function check(page) {
   if (keep) await snapshot(page, label + '-inspect')
   await key('p')
   await page.locator('#pause .home-button').click()
+  assert.deepEqual(await page.evaluate(() => [window.lockLog.granted, window.lockLog.releases]), [false, 2])
   await key('f')
   await wait(() => !document.fullscreenElement && !document.querySelector('#home').hidden)
   if (!offline) {
-    // Choosing 1.00× today must survive the old default's migration on reload.
+    // A manually selected speed on the new scale must survive reloads.
     const sensitivity = page.locator('#set-sensitivity')
     await page.locator('#settings').click()
-    assert.equal(await sensitivity.inputValue(), '0.8')
-    await sensitivity.fill('1')
+    assert.equal(await sensitivity.inputValue(), '1')
+    assert.equal(await page.locator('#set-sensitivity + output').textContent(), '1.0×')
+    await sensitivity.fill('0.8')
     await page.reload({ waitUntil: 'domcontentloaded' })
     await wait(() => document.body.classList.contains('loaded'))
     await page.locator('#settings').click()
-    assert.equal(await sensitivity.inputValue(), '1')
+    assert.equal(await sensitivity.inputValue(), '0.8')
   }
   console.log(label, 'passed', state, 'start to playable', ms, 'ms')
 }

@@ -262,9 +262,12 @@ def opening(horn):
     layer(boom(57), 10.364, 0.493)
     y = high(y, 25)
     y = np.tanh(y * 0.827) + 0.047 * high(y, 1460)
+    # Keep one second of pre-roll for filter and reverb tails. Only the
+    # samples from the iris onwards go into the game or the film.
+    y = y[round(IRIS * RATE) :]
     y = save("intro", tail(y, 0.1, 0.009), 0.898, 0.037, 0)
     sf.write(work / "intro.wav", y, RATE, subtype="PCM_24")
     print(
         "Intro levels every 250ms (dBFS)",
-        [round(20 * np.log10(rms(c))) for c in np.split(y, round(4 * LENGTH))],
+        [round(20 * np.log10(rms(c))) for c in np.split(y, round(4 * (LENGTH - IRIS)))],
     )

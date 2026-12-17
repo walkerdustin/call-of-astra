@@ -11,7 +11,7 @@ import soundfile as sf
 RELEASE = Path("release")
 FPS = 60
 SAMPLES = 48000
-OPENING = 11 * FPS
+OPENING = 10 * FPS
 TITLE = OPENING + 750
 
 
@@ -51,7 +51,7 @@ def evaluate(label, size, opening=False, trailer=False):
     sound = decode_sound(path)
     count = int(length * SAMPLES)
     assert abs(len(sound) - count) <= 1024, (len(sound), count)
-    assert np.isfinite(sound).all() and np.max(np.abs(sound)) < 1.05
+    assert np.isfinite(sound).all() and np.max(np.abs(sound)) < 1
     assert np.std(sound[:, 0] - sound[:, 1]) > 0.01
     print(
         label,
@@ -63,12 +63,12 @@ def evaluate(label, size, opening=False, trailer=False):
     )
     if opening:
         assert len(decoded) == OPENING
-        assert np.min(luminance[4:]) > 12
+        assert np.min(luminance) > 12
         assert np.all(changes > 0.02)
-        # There is one cut to the iris. The remainder is a continuous take.
-        shots = changes[np.array([60, 465]) - 1]
-        print("  Mean luma change at the iris cut and the blast", shots.round(1))
-        assert np.all(shots > 8)
+        # One continuous pullback from the iris. The blast hits on frame 405.
+        blast = changes[405 - 1]
+        print("  Mean luma change at the blast", round(blast, 1))
+        assert blast > 8
         wave = RELEASE / "Cold Start - Hook.wav"
         if wave.exists():
             pcm, rate = sf.read(wave, always_2d=True)

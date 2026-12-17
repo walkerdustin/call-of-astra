@@ -16,7 +16,7 @@ const width = draft ? 1280 : 1920,
   scale = draft ? 1 : 2
 const subframes = draft ? 3 : 8
 const frames = introSeconds * 60
-const keyFrames = [46, 96, 164, 196, 252, 333, 365, 433, 474, 487, 552, 602, frames - 1]
+const keyFrames = [0, 36, 104, 136, 192, 273, 305, 373, 414, 427, 492, 542, frames - 1]
 await mkdir('release', { recursive: true })
 async function downscale() {
   const job = encode([

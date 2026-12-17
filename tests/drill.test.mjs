@@ -49,7 +49,7 @@ test('opposite directions cancel and multiple bindings do not double the movemen
   assert.deepEqual(i.sample(), { ...idle(), side: -1 })
 })
 
-test('crouch holds and toggles combine with all four movement keys without Ctrl', () => {
+test('either Ctrl, C and the X toggle combine with all four movement keys', () => {
   for (const [key, ahead, side] of [
     ['KeyW', 1, 0],
     ['KeyA', 0, -1],
@@ -59,13 +59,12 @@ test('crouch holds and toggles combine with all four movement keys without Ctrl'
     const input = new Input()
     input.down(key)
     const moving = { ...idle(), ahead, side }
-    input.down('ControlLeft')
-    assert.deepEqual(input.sample(), moving)
-    input.up('ControlLeft')
-    input.down('KeyC')
-    assert.deepEqual(input.sample(), { ...moving, crouch: true })
-    input.up('KeyC')
-    assert.deepEqual(input.sample(), moving)
+    for (const hold of ['ControlLeft', 'ControlRight', 'KeyC']) {
+      input.down(hold)
+      assert.deepEqual(input.sample(), { ...moving, crouch: true })
+      input.up(hold)
+      assert.deepEqual(input.sample(), moving)
+    }
     input.down('KeyX')
     input.down('KeyX')
     input.up('KeyX')
@@ -80,13 +79,33 @@ test('crouch holds and toggles combine with all four movement keys without Ctrl'
   }
 })
 
-test('default mouse response is 20% lower at hip and through the sight', () => {
+test('overlapping crouch keys stay down until the last release and clear on pause', () => {
+  const i = new Input()
+  i.down('KeyX')
+  i.up('KeyX')
+  i.down('ControlLeft')
+  i.down('ControlRight')
+  i.up('ControlLeft')
+  assert.equal(i.sample().crouch, true)
+  i.up('ControlRight')
+  assert.deepEqual(i.sample(), idle())
+  i.down('ControlRight')
+  i.down('KeyW')
+  i.clear()
+  assert.deepEqual(i.sample(), idle())
+})
+
+test('1.0 is the old 0.30 at hip and through the sight, with linear scaling', () => {
   for (const aim of [false, true]) {
     const p = new Player([])
     p.aimT = p.aim = Number(aim)
     p.tick(1 / 60, { ...idle(), aim, dx: 100 })
-    close(p.yaw, -0.144 * (aim ? 0.604 : 1))
-    p.tick(1 / 60, { ...idle(), aim, dx: -80 }, 1)
+    close(p.yaw, -0.054 * (aim ? 0.604 : 1))
+    p.tick(1 / 60, { ...idle(), aim, dx: -100 }, 1)
+    close(p.yaw, 0)
+    p.tick(1 / 60, { ...idle(), aim, dx: 50 }, 2)
+    close(p.yaw, -0.054 * (aim ? 0.604 : 1))
+    p.tick(1 / 60, { ...idle(), aim, dx: -200 }, 0.5)
     close(p.yaw, 0)
   }
 })

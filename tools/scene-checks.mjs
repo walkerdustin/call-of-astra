@@ -1,5 +1,5 @@
 import { Ray, Vector3 } from 'three'
-import { opening, gate, bridge, hinges, room, rounds } from '../src/shared.ts'
+import { opening, introSeconds, gate, bridge, hinges, room, rounds } from '../src/shared.ts'
 import { idle } from '../src/input.ts'
 import { strike } from '../src/kit.ts'
 
@@ -38,14 +38,15 @@ export function checkOpening(game) {
     return game.time
   }
   const inspect = new Set(
-    [
-      0.6, 1.3, 1.6, 2.1, 2.7, 3.3, 3.7, 4.2, 5.55, 5.95, 6.1, 6.6, 7.15, 7.65, 7.75, 7.9, 8.2, 9.5, 10.6, 11,
-    ].map(t => Math.round(t * 120)),
+    [1, 1.3, 1.6, 2.1, 2.7, 3.3, 3.7, 4.2, 5.55, 5.95, 6.1, 6.6, 7.15, 7.65, 7.75, 7.9, 8.2, 9.5, 10.6, 11].map(
+      t => Math.round(t * 120),
+    ),
   )
-  for (let i = 0; i <= opening.end * 120; i++) {
-    const t = frame(i / 120)
+  for (let i = opening.iris * 120; i <= opening.end * 120; i++) {
+    const t = i / 120
+    frame(t - opening.iris)
     const point = camera.position
-    if (last && t !== opening.iris) {
+    if (last) {
       const move = last.p.distanceTo(point)
       const turn = last.q.angleTo(camera.quaternion)
       check(
@@ -57,9 +58,13 @@ export function checkOpening(game) {
       if ((last.p.z - gate.z) * (point.z - gate.z) < 0) crossings++
     }
     last = { p: point.clone(), q: camera.quaternion.clone(), f: camera.fov }
-    if (t < opening.iris) check(point.z > room.halfDepth && stage.hands.visible, 'Not in first person outside')
-    if (t >= opening.iris && t < opening.unfold)
-      check(point.distanceTo(drill.targets[0].position) < 1.21, 'Missing the iris close-up')
+    if (t < opening.unfold) {
+      const star = drill.targets[0]
+      check(
+        star.pod.root.visible && !stage.hands.visible && point.distanceTo(star.position) < 1.21,
+        'Missing the iris close-up',
+      )
+    }
     if (t < opening.blast) {
       check(
         leaves.every((door, j) => Math.abs(door.rotation.y + hinges[j].angle) < 1e-7),
@@ -122,7 +127,7 @@ export function checkOpening(game) {
     targets: Math.max(...drill.targets.slice(0, 3).map((d, j) => d.position.distanceTo(end.targets[j]))),
   }
   check(Math.max(...Object.values(gaps)) < 0.001, 'Visible jump on handoff ' + JSON.stringify(gaps))
-  for (const t of [0.45, 1.42, 3.28, 5.4, 6.2, 7.52, 7.82, 8.93, 10.7]) {
+  for (const t of [0, 0.42, 2.28, 4.4, 5.2, 6.52, 6.82, 7.93, 9.7]) {
     director.reset()
     stage.draw(frame(t))
     game.start(false)
@@ -157,7 +162,7 @@ export function checkOpening(game) {
   const wall = walk(1, { side: 1 })
   check(wall[0] < gate.halfWidth && wall[0] > 0.82, 'Passed through the open leaf ' + wall)
   return {
-    duration: opening.end,
+    duration: introSeconds,
     maxMove,
     maxTurn,
     portError,

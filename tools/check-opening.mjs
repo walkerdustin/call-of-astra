@@ -12,4 +12,4 @@ const result = await inChrome(
   { mode: 'capture', width: 1280, height: 720 },
 )
 console.log(result)
-assert.equal(result.duration, 11)
+assert.equal(result.duration, 10)

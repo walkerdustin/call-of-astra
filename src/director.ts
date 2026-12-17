@@ -142,13 +142,12 @@ export class Director {
     this.cameraLight(d.root.position, t, 1.114)
     this.fx.finish(t)
   }
-  frame(t: number, field = 63) {
+  frame(elapsed: number, field = 63) {
+    const t = opening.iris + elapsed
     if (t < this.last) this.reset()
     const { stage: s, fx, drill } = this,
       c = s.camera,
       l = s.post.look
-    const iris = t >= opening.iris && t < opening.unfold
-    if (t >= opening.iris && this.last < opening.iris) fx.reset()
     this.resetLook()
     const film = 1 - ramp(10.03, opening.end, t)
     l.cinema.value = film
@@ -159,29 +158,26 @@ export class Director {
     fx.begin(t)
     this.entry.doors(t)
     s.hands.visible = false
-    this.star.root.visible = t >= opening.iris
-    if (iris) {
-      const seconds = t - opening.iris
-      this.wake(seconds, seconds / (opening.unfold - opening.iris))
+    this.star.root.visible = true
+    if (t < opening.unfold) {
+      this.wake(elapsed, elapsed / (opening.unfold - opening.iris))
     } else {
-      if (t >= opening.unfold && t < pull.run) this.reverse(t)
-      if (t < opening.iris || t >= pull.join) this.entry.pov(t, field)
-      if (t >= opening.unfold) {
-        const close = t < pull.hover
-        for (let i = 0; i < drill.remaining; i++) {
-          const target = drill.targets[i]
-          const d = target.pod
-          if (!target.slot && close) continue
-          d.root.position.copy(target.home)
-          if (target.slot && close) {
-            const f = 1 - ramp(2.139, pull.hover, t)
-            d.root.position.y += 2.34 * f
-            d.root.position.x += Math.sign(target.home.x) * 1.246 * f
-            d.root.position.z -= 1.821 * f
-          }
-          target.tick(0, t, 0, c.position, false)
-          fx.drone(d, target.slot)
+      if (t < pull.run) this.reverse(t)
+      if (t >= pull.join) this.entry.pov(t, field)
+      const close = t < pull.hover
+      for (let i = 0; i < drill.remaining; i++) {
+        const target = drill.targets[i]
+        const d = target.pod
+        if (!target.slot && close) continue
+        d.root.position.copy(target.home)
+        if (target.slot && close) {
+          const f = 1 - ramp(2.139, pull.hover, t)
+          d.root.position.y += 2.34 * f
+          d.root.position.x += Math.sign(target.home.x) * 1.246 * f
+          d.root.position.z -= 1.821 * f
         }
+        target.tick(0, t, 0, c.position, false)
+        fx.drone(d, target.slot)
       }
     }
     fx.finish(t)

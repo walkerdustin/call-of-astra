@@ -1,6 +1,7 @@
 // An end-to-end pass with real keyboard and mouse events on desktop Chrome.
 // The test reads the moving targets' positions, then drives the mouse by the
 // measured angular difference. It never writes poses, health, time or score.
+import { turnSpeed } from '../src/input.ts'
 import { introSeconds } from '../src/shared.ts'
 import assert from 'node:assert/strict'
 import { writeFile } from 'node:fs/promises'
@@ -32,15 +33,16 @@ const result = await inChrome(async page => {
     y += Math.round(dy)
     await mouse.move(x, y)
   }
-  const lock = async () => wait(() => document.pointerLockElement === document.querySelector('#view'))
+  const lock = async () =>
+    wait(() => document.pointerLockElement === document.querySelector('#view') && game.keyboard.locked)
   const startControls = async () => {
     await page.locator('#settings').click()
     await page.focus('#set-sensitivity')
-    assert.equal(await get(() => game.menu.options.sensitivity), 0.8)
+    assert.equal(await get(() => game.menu.options.sensitivity), 1)
     await press('ArrowRight')
-    assert.equal(await get(() => game.menu.options.sensitivity), 0.85)
+    assert.equal(await get(() => game.menu.options.sensitivity), 1.01)
     await page.locator('#defaults').click()
-    assert.equal(await get(() => game.menu.options.sensitivity), 0.8)
+    assert.equal(await get(() => game.menu.options.sensitivity), 1)
     await press('Escape')
     await press('k')
     await page.locator('#controls').waitFor({ state: 'visible' })
@@ -146,24 +148,22 @@ const result = await inChrome(async page => {
   await press('Space')
   await wait(() => game.player.position.y > 0.36)
   await wait(() => game.player.position.y === 0)
-  await key.down('Control')
-  await wait(() => !document.querySelector('#notice').hidden)
-  assert.match(await page.locator('#notice').textContent(), /Hold C or tap X/)
-  assert.equal(await get(() => game.player.crouch), 0)
-  await key.up('Control')
-  await key.down('c')
+  await key.down('ControlLeft')
   await wait(() => game.player.crouch > 0.92)
   await key.down('s')
   await key.down('a')
   await wait(() => game.player.velocity.z > 1 && game.player.velocity.x < -1 && game.player.crouch > 0.95)
   await key.up('a')
   await key.up('s')
+  await key.up('ControlLeft')
+  await wait(() => game.player.crouch < 0.1)
+  await key.down('ControlRight')
   await key.down('w')
   await key.down('d')
   await wait(() => game.player.velocity.z < -1 && game.player.velocity.x > 1 && game.player.crouch > 0.95)
   await key.up('d')
   await key.up('w')
-  await key.up('c')
+  await key.up('ControlRight')
   await wait(() => game.player.crouch < 0.1)
   await press('x')
   await key.down('w')
@@ -188,17 +188,20 @@ const result = await inChrome(async page => {
   await wait(() => game.menu.view === null && game.mode === 'play' && !game.drill.armed)
   await down()
   await wait(() => game.player.aim === 1)
-  const tracking = async () =>
-    get(() => {
+  const tracking = async () => {
+    const target = await get(() => {
       const p = game.player,
         a = game.drill.targets.find(a => a.visible && a.status === 'live')
       if (!a) return null
       const diff = a.position.clone().sub(game.stage.camera.position)
       const yaw = -Math.atan2(diff.x, -diff.z)
       const pitch = Math.atan2(diff.y, Math.hypot(diff.x, diff.z))
-      const speed = 0.0018 * (1 - 0.396 * p.aim) * game.menu.options.sensitivity
-      return { dx: (p.yaw - yaw) / speed, dy: (p.pitch - pitch) / speed, slot: a.slot }
+      return { dx: p.yaw - yaw, dy: p.pitch - pitch, aim: p.aim, sensitivity: game.menu.options.sensitivity }
     })
+    if (!target) return null
+    const speed = turnSpeed(target.aim, target.sensitivity)
+    return { dx: target.dx / speed, dy: target.dy / speed }
+  }
   const log = []
   for (let n = 0; n < 28; n++) {
     await wait(() => game.drill.done || game.drill.targets.some(a => a.visible && a.status === 'live'))
@@ -259,6 +262,22 @@ const result = await inChrome(async page => {
   )
   assert.ok(data.levels.intro > 0.04 && data.levels.engaged > 0.04)
   assert.equal(data.glError, 0)
+  const report = await page.locator('#report').innerText()
+  await page.locator('#report .watch').click()
+  await wait(() => game.mode === 'intro' && game.cinematic > 0.15)
+  assert.equal(await get(() => !game.keyboard.locked && !document.pointerLockElement), true)
+  await press('p')
+  await wait(() => game.menu.view === 'pause')
+  await page.locator('#stop-replay').click()
+  await wait(() => game.menu.view === 'report')
+  assert.deepEqual(await get(() => game.drill.stats), stats)
+  assert.equal(await page.locator('#report').innerText(), report)
+  await press('i')
+  await wait(() => game.cinematic > 0.35)
+  await wait(() => game.menu.view === 'report', (introSeconds + 1) * 1000)
+  assert.deepEqual(await get(() => game.drill.stats), stats)
+  assert.equal(await page.locator('#report').innerText(), report)
+  console.log('Replay from results preserved the full report on interruption and natural completion')
   await press('Enter')
   await lock()
   await wait(() => game.mode === 'play' && game.drill.stats.kills === 0 && !game.drill.armed)

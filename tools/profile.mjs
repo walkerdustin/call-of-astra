@@ -49,7 +49,8 @@ const result = await inChrome(
           count = 12
         const renderFrame = i => {
           if (name !== 'trial') {
-            const offset = name === 'smoke' ? opening.blast + i / 60 : (i * introSeconds) / (count * batch)
+            const offset =
+              name === 'smoke' ? opening.blast - opening.iris + i / 60 : (i * introSeconds) / (count * batch)
             stage.draw(director.frame(offset))
           } else {
             const t = i * 0.093

@@ -11,9 +11,10 @@ export const hinges = [
 ] as const
 // The reverse move and the first-person camera overlap to ease into a run.
 export const pull = { hover: 3.33, join: 3.343, run: 3.878 } as const
-// Major beats are exact frame boundaries in the 60 Hz film and audio mix.
+// The animation and stereo mix share a 60 Hz timecode. Start on the iris,
+// preserving the phase of the rotor, lighting and handoff to live play.
 export const opening = { iris: 60 / 60, unfold: 123 / 60, plant: 333 / 60, blast: 465 / 60, end: 660 / 60 }
-export const introSeconds = opening.end
+export const introSeconds = opening.end - opening.iris
 export const rounds = [3, 4, 5]
 export const capacity = 32
 export const artwork = {

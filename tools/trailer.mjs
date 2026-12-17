@@ -138,7 +138,7 @@ async function finish() {
     '-c:a',
     'aac',
     '-b:a',
-    '288k',
+    '384k',
     '-ar',
     '48000',
     '-movflags',

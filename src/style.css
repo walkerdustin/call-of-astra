@@ -399,12 +399,20 @@ nav {
   width: 1.056rem;
   color: inherit;
 }
-#quick {
+#home .text-button {
   margin-left: 0.458rem;
   gap: 0.816rem;
 }
-#quick > svg {
+#home .text-button > svg {
   width: 1.04rem;
+}
+.watch kbd {
+  color: #a0aeb3;
+  min-width: 1.18rem;
+  font-size: 0.72rem;
+}
+body.watching:has(#overlay[hidden]) {
+  cursor: none;
 }
 #personal {
   margin-top: 1.132rem;

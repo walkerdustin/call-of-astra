@@ -1,5 +1,5 @@
 import { accuracy, grade, type Results } from './drill.ts'
-import { defaultSensitivity } from './input.ts'
+import { defaultSensitivity, sensitivityUnit } from './input.ts'
 import { clamp } from './math.ts'
 
 export const el = (id: string) => document.getElementById(id)!
@@ -25,7 +25,7 @@ const defaults = {
 type Preferences = typeof defaults
 type Option = keyof Preferences
 const fields: [Option, string, number?, number?, number?, string?][] = [
-  ['sensitivity', 'Mouse sensitivity', 0.15, 3, 0.05, '×'],
+  ['sensitivity', 'Mouse sensitivity', 0.1, 10, 0.01, '×'],
   ['field', 'Vertical field of view', 50, 85, 1, '°'],
   ['bob', 'Walk motion', 0, 125, 5, '%'],
   ['scale', 'Render resolution', 60, 150, 5, '%'],
@@ -39,16 +39,18 @@ const bindings = [
   ['Look', 'Mouse'],
   ['Sprint', 'Hold Shift'],
   ['Fire', 'LMB'],
-  ['Crouch', 'Hold C / Toggle X'],
+  ['Crouch', 'Hold Ctrl or C'],
   ['Aim', 'Hold RMB'],
-  ['Jump', 'Space'],
+  ['Toggle crouch', 'X'],
   ['Reload', 'R'],
+  ['Jump', 'Space'],
   ['Inspect', 'V'],
   ['Hide HUD', 'H'],
   ['Mute', 'M'],
   ['Fullscreen', 'F'],
-  ['Skip intro', 'Space'],
   ['Pause', 'Esc / P'],
+  ['Skip intro', 'Space'],
+  ['Replay intro', 'I'],
 ]
 const screens = ['home', 'pause', 'report', 'options', 'controls'] as const
 type Screen = (typeof screens)[number]
@@ -72,8 +74,15 @@ function settings(): Preferences {
   const values = { ...defaults }
   try {
     const data = JSON.parse(read(preferencesKey) ?? '{}') as Partial<Preferences> & { version?: number }
-    // Earlier builds wrote the old default even when only audio was changed.
-    if (!data.version && data.sensitivity === 1) delete data.sensitivity
+    // Earlier releases saved every setting, including untouched defaults.
+    // Move those to 1.0 and preserve the feel of other saved speeds.
+    if ((data.version ?? 1) < 3 && typeof data.sensitivity === 'number') {
+      const oldDefault = data.version === 2 ? 0.8 : 1
+      data.sensitivity =
+        data.sensitivity === oldDefault
+          ? defaultSensitivity
+          : Number((data.sensitivity / sensitivityUnit).toFixed(2))
+    }
     for (const [id, , min, max] of fields) {
       const v = data[id]
       if (typeof defaults[id] === 'number' && typeof v === 'number' && Number.isFinite(v)) {
@@ -89,13 +98,24 @@ function settings(): Preferences {
   return values
 }
 
+export function enterFullscreen() {
+  return document.documentElement.requestFullscreen({ navigationUI: 'hide' })
+}
+
 let noticeTime = 0
 export function notice(message: string, duration = 2100) {
   clearTimeout(noticeTime)
   const box = el('notice')
   box.hidden = false
   box.textContent = message
-  noticeTime = window.setTimeout(() => (box.hidden = true), duration)
+  const timer = window.setTimeout(() => (box.hidden = true), duration)
+  noticeTime = timer
+  // A later message, e.g. audio feedback, owns the box until its own timeout.
+  return () => {
+    if (noticeTime !== timer) return
+    clearTimeout(timer)
+    box.hidden = true
+  }
 }
 
 export class Menu {
@@ -127,7 +147,7 @@ export class Menu {
         if (range) {
           const n = this.options[id] as number
           input.value = String(n)
-          output.textContent = (step! < 1 ? n.toFixed(2) : String(n)) + suffix
+          output.textContent = (step! < 1 ? n.toFixed(2).replace(/0$/, '') : String(n)) + suffix
         } else input.checked = !!this.options[id]
       }
       sync()
@@ -171,7 +191,7 @@ export class Menu {
     el('full-label').textContent = document.fullscreenElement ? 'Windowed' : 'Fullscreen'
   }
   private changed(id?: Option) {
-    save(preferencesKey, JSON.stringify({ version: 2, ...this.options }))
+    save(preferencesKey, JSON.stringify({ version: 3, ...this.options }))
     this.icons()
     this.change(id)
   }
@@ -187,9 +207,9 @@ export class Menu {
   async fullscreen() {
     try {
       if (document.fullscreenElement) await document.exitFullscreen()
-      else await document.documentElement.requestFullscreen({ navigationUI: 'hide' })
+      else await enterFullscreen()
     } catch {
-      notice('Fullscreen unavailable here. Try F11 in Chrome.')
+      notice('Fullscreen unavailable. Use C or X to crouch.')
     }
   }
   toggle(panel: 'controls' | 'options') {

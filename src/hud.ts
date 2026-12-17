@@ -325,7 +325,7 @@ export class HUD {
     }
     g.restore()
   }
-  private message(drill: Drill, time: number) {
+  private message(drill: Drill, time: number, ctrl: boolean) {
     const g = this.g
     const between = drill.intermission > 0 || drill.done
     if (between || (drill.wave > 0 && drill.waveAge < 1.17)) {
@@ -353,7 +353,7 @@ export class HUD {
     g.translate(this.width / 2, 831)
     const hints = [
       ['WASD', 'MOVE', 57, 128],
-      ['C/X', 'CROUCH', 47, 133],
+      [ctrl ? 'CTRL' : 'C/X', 'CROUCH', 47, 133],
       ['RMB', 'AIM', 47, 108],
       ['LMB', 'FIRE', 47, 89],
     ] as const
@@ -369,7 +369,7 @@ export class HUD {
     }
     g.restore()
   }
-  draw(p: Player, drill: Drill, time: number) {
+  draw(p: Player, drill: Drill, time: number, ctrl = false) {
     if (this.canvas.hidden === this.enabled) this.canvas.hidden = !this.enabled
     if (!this.enabled) return
     const g = this.g
@@ -378,7 +378,7 @@ export class HUD {
     g.globalAlpha = clamp(ramp(0, 0.348, time - this.start), 0.027, 1)
     this.radar(p, drill, time)
     this.panel(drill, p.crouch)
-    this.message(drill, time)
+    this.message(drill, time, ctrl)
     this.cross(p, time)
     g.restore()
   }

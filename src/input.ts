@@ -12,10 +12,14 @@ export interface Controls {
   reload: boolean
 }
 
-export const defaultSensitivity = 0.8
+export const defaultSensitivity = 1
+// The old 0.30 setting is the reference speed on the new scale.
+export const sensitivityUnit = 0.3
 export function turnSpeed(aim: number, sensitivity = defaultSensitivity) {
-  return 0.0018 * sensitivity * (1 - 0.396 * aim)
+  return 0.0018 * sensitivityUnit * sensitivity * (1 - 0.396 * aim)
 }
+
+export const holdCrouch = ['ControlLeft', 'ControlRight', 'KeyC']
 
 export function idle(): Controls {
   return {
@@ -43,9 +47,9 @@ export class Input {
   down(code: string) {
     if (this.held.has(code)) return
     // Let the player take over a toggled crouch with a hold, then stand
-    // on release. Neither binding needs a browser shortcut modifier.
+    // on release.
     if (code === 'KeyX') this.crouched = !this.crouched
-    if (code === 'KeyC') this.crouched = false
+    if (holdCrouch.includes(code)) this.crouched = false
     this.held.add(code)
     this.pressed.add(code)
   }
@@ -72,7 +76,7 @@ export class Input {
       dy: this.dy,
       run: held('ShiftLeft') || held('ShiftRight'),
       jump: pressed('Space'),
-      crouch: this.crouched || held('KeyC'),
+      crouch: this.crouched || holdCrouch.some(held),
       inspect: pressed('KeyV'),
       shoot: held('Mouse0') || pressed('Mouse0'),
       aim: held('Mouse2'),

@@ -1,12 +1,14 @@
 # ASTRA • Cold Start
 
-A first-person drone trial in a sunlit hangar above the Swiss Alps. The 11-second opening starts in first person on a snowy access bridge. A close-up of the Vesper’s iris pulls back through the door’s inspection port into the sprint. The operator plants a C4 pack, moves behind cover, opens the doors with the blast and runs straight into the first wave. All three drones survive the opening. The bridge and damaged doors remain accessible during the trial. Walking back outside brings up the wind and changes the sound of your steps.
+A first-person drone trial in a sunlit hangar above the Swiss Alps. The 10-second opening starts on the Vesper’s iris. The camera pulls back through the door’s inspection port into a first-person sprint on the snowy access bridge. The operator plants a C4 pack, moves behind cover, opens the doors with the blast and runs straight into the first wave. All three drones survive the opening. The bridge and damaged doors remain accessible during the trial. Walking back outside brings up the wind and changes the sound of your steps.
 
 ## Play in Chrome
 
 Open [Cold Start.html](release/Cold%20Start.html) in desktop Chrome. From File Explorer you can drag it onto a Chrome window. The entire game travels in that one file. It works offline and needs no install.
 
-Press **F** for fullscreen, then **Enter** or **Deploy**. Choose **Play without intro** for repeat runs. The clock starts on your first move, jump or shot. You can look around, aim and press **V** to inspect the Kestrel before starting the timer.
+Press **Enter** or choose **Deploy** to play. Choose **Play without intro** for repeat runs. Both request fullscreen and capture your mouse and movement keys. The clock starts on your first move, jump or shot. You can look around, aim and press **V** to inspect the Kestrel before starting the timer.
+
+Choose **Replay intro** or press **I** on the main menu or results screen to watch the opening on its own. It returns to the same menu and preserves your results. Press **P** to pause or **Space** to skip back to the menu.
 
 Clear three waves of 3, 4 and 5 Vesper drones. They strafe and fly in from overhead, and never shoot back. One hit on the bright red core or two hits elsewhere will drop a drone. Quick consecutive takedowns build a chain. A miss or a gap longer than 2.725 seconds breaks it. Finishing quickly and accurately adds points. The S grade starts at 3,075.
 
@@ -15,18 +17,21 @@ Clear three waves of 3, 4 and 5 Vesper drones. They strafe and fly in from overh
 | Move and look | WASD or arrow keys, mouse |
 | Aim and fire | Hold right mouse, click or hold left mouse |
 | Sprint | Hold Shift while moving forward |
-| Crouch and jump | Hold C or tap X to toggle crouch, Space to jump |
+| Crouch and jump | Hold either Ctrl or C, tap X to toggle crouch, Space to jump |
 | Reload and inspect | R, V |
 | Hide or show the HUD and FPS counter | H |
 | Pause and resume | P or Esc |
 | Toggle fullscreen and audio | F, M |
 | Show controls in a menu | K |
 | Skip the opening | Space or Enter |
+| Replay the opening from the main menu or results | I |
 | Play again on the results screen | Enter |
 
 The gray **FPS** counter in the top-right updates twice a second. The title screen caps rendering at about 30 FPS to reduce GPU usage. The opening and gameplay run at full speed.
 
-Mouse sensitivity defaults to **0.80×**. Hold **C** or tap **X** to toggle crouch while moving with WASD. A **Crouched** indicator appears above your score. Keep Ctrl released while playing, since Chrome reserves combinations including Ctrl+W and Ctrl+S.
+Mouse sensitivity defaults to **1.0×**, which matches the previous **0.30×** speed both at the hip and through the sight. Older custom settings are converted to the new scale. **Restore defaults** selects 1.0×.
+
+Hold **Ctrl** with WASD to crouch. The game uses [Chrome’s Keyboard Lock API](https://developer.chrome.com/docs/capabilities/web-apis/keyboard-lock) in fullscreen to capture shortcuts such as Ctrl+W and Ctrl+S. Pausing or finishing releases the keys. If Chrome refuses capture or you leave fullscreen, use **C** or **X** to avoid browser shortcuts. Press **F** in the game to restore fullscreen. The HUD shows **Crouched** above your score when you’re low.
 
 Chrome can release the mouse when you change windows or exit fullscreen. Resume from the pause screen or click the view to recapture. Your preferences and best score stay in Chrome's local storage when available.
 
@@ -34,11 +39,11 @@ The game targets desktop Chrome on Windows with hardware acceleration, WebGL 2 a
 
 ## Trailer and gameplay
 
-- [26-second trailer in 4K](release/Cold%20Start%20-%20Trailer%204K.mp4) · [1080p copy](release/Cold%20Start%20-%20Trailer%201080p.mp4)
-- [11-second opening in 4K](release/Cold%20Start%20-%20Hook%204K.mp4) · [1080p copy](release/Cold%20Start%20-%20Hook%201080p.mp4) · [48 kHz, 24-bit stereo mix](release/Cold%20Start%20-%20Hook.wav)
+- [25-second trailer in 4K](release/Cold%20Start%20-%20Trailer%204K.mp4) · [1080p copy](release/Cold%20Start%20-%20Trailer%201080p.mp4)
+- [10-second opening in 4K](release/Cold%20Start%20-%20Hook%204K.mp4) · [1080p copy](release/Cold%20Start%20-%20Hook%201080p.mp4) · [48 kHz, 24-bit stereo mix](release/Cold%20Start%20-%20Hook.wav)
 - [Complete 21.75-second trial at 1080p](release/Cold%20Start%20-%20Gameplay.mp4) · [Full-resolution PNG stills](release/Stills)
 
-The movies use 60 fps H.264 video and stereo AAC audio. The opening is 660 frames. For the film export, the renderer samples the scene eight times per frame to accumulate subpixel detail and motion blur.
+The movies use 60 fps H.264 video and stereo AAC audio. The opening is 600 frames. For the film export, the renderer samples the scene eight times per frame to accumulate subpixel detail and motion blur.
 
 The trailer continues directly from the opening through one uninterrupted 12.5-second run. Its HUD fades in after the inspection. A dedicated score accompanies the game sounds, and the final 2.5 seconds show the title. The separate gameplay recording shows another complete trial, including the results screen, with the regular HUD and in-game mix. Both runs use scripted controls, the actual simulation and real scoring. The movies are frame-by-frame exports. The playable build renders live.
 

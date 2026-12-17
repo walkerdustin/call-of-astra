@@ -2,18 +2,18 @@
 import { copyFile, mkdir } from 'node:fs/promises'
 
 const frames = [
-  ['hook-164', '01 - Vesper'],
+  ['hook-104', '01 - Vesper'],
   ['live-20', '02 - Flight deck'],
   ['live-100', '03 - Kestrel'],
   ['live-197', '04 - Sight'],
   ['live-208', '05 - Impact'],
-  ['hook-46', '07 - Approach'],
-  ['hook-96', '08 - Iris'],
-  ['hook-333', '09 - Plant'],
-  ['hook-365', '10 - Armed'],
-  ['hook-433', '11 - Switch'],
-  ['hook-474', '12 - Breach'],
-  ['hook-552', '13 - Entry'],
+  ['hook-192', '07 - Approach'],
+  ['hook-36', '08 - Iris'],
+  ['hook-273', '09 - Plant'],
+  ['hook-305', '10 - Armed'],
+  ['hook-373', '11 - Switch'],
+  ['hook-414', '12 - Breach'],
+  ['hook-492', '13 - Entry'],
 ]
 await mkdir('release/Stills', { recursive: true })
 for (const [source, name] of frames) {

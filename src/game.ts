@@ -1,9 +1,10 @@
 import type { Model } from './assets.ts'
 import { Director } from './director.ts'
-import { Drill } from './drill.ts'
+import { Drill, type Results } from './drill.ts'
 import { Effects } from './effects.ts'
 import { HUD } from './hud.ts'
 import { Input, idle, type Controls } from './input.ts'
+import { PlayKeyboard, holdKeys, movementKeys } from './keyboard.ts'
 import { clamp, damp, ramp } from './math.ts'
 import { Menu, el, notice } from './menu.ts'
 import { Player } from './player.ts'
@@ -13,20 +14,6 @@ import { Sound } from './sound.ts'
 import { Weapon } from './weapon.ts'
 
 type Mode = 'home' | 'intro' | 'play' | 'report'
-const holdKeys = new Set([
-  'KeyW',
-  'KeyS',
-  'KeyA',
-  'KeyD',
-  'ArrowUp',
-  'ArrowDown',
-  'ArrowRight',
-  'ArrowLeft',
-  'KeyC',
-  'ShiftLeft',
-  'ShiftRight',
-])
-const movementKeys = new Set([...holdKeys, 'KeyX', 'Space', 'KeyR', 'KeyV'])
 const nextFrame = () => new Promise<number>(resolve => requestAnimationFrame(resolve))
 
 export class Game {
@@ -43,6 +30,8 @@ export class Game {
   mode: Mode = 'home'
   time = 0
   cinematic = 0
+  private keyboard = new PlayKeyboard()
+  private replayFrom: 'home' | Results | null = null
   private finished = 0
   private previous = 0
   private lastMenuFrame = 0
@@ -84,12 +73,12 @@ export class Game {
     const { stage, director } = this
     director.reset()
     for (const t of [opening.iris + 0.27, opening.plant, opening.blast - 0.22, opening.blast + 0.11])
-      stage.draw(director.frame(t))
+      stage.draw(director.frame(t - opening.iris))
     director.end()
     this.simulate(0.016, idle())
     stage.draw(0)
     await nextFrame()
-    this.home()
+    this.lobby()
     this.poster(0)
     this.bind()
     el('loader').hidden = true
@@ -97,12 +86,15 @@ export class Game {
     if (!this.sound.available) notice('Some audio is unavailable.', 3500)
     if (!manual) requestAnimationFrame(this.frame)
   }
-  private home() {
-    this.mode = 'home'
+  private lobby(page: 'home' | 'report' = 'home') {
+    this.mode = page
+    this.replayFrom = null
+    document.body.classList.remove('watching')
+    this.hud.resetFps()
     this.time = 0
     this.cinematic = 0
     this.input.clear()
-    this.menu.show('home')
+    this.menu.show(page)
     this.release()
     this.director.reset()
     this.panel.hidden = true
@@ -128,24 +120,37 @@ export class Game {
     this.director.poster(this.time, m.x, m.y)
     this.stage.draw(this.time)
   }
-  private enter(intro: boolean) {
+  private enter(action: 'deploy' | 'quick' | 'replay') {
+    this.replayFrom = action === 'replay' ? (this.mode === 'report' ? this.drill.stats : 'home') : null
+    document.body.classList.toggle('watching', !!this.replayFrom)
     this.sound.unlock()
     this.mix()
     this.hud.resetFps()
     this.input.clear()
     this.menu.show(null)
-    this.capture()
+    if (!this.replayFrom) void this.grabControls()
     this.finished = 0
     this.previous = performance.now()
     this.cinematic = 0
     this.time = 0
     this.director.reset()
-    if (intro) {
+    if (action !== 'quick') {
       this.mode = 'intro'
       this.sound.intro()
     } else {
       this.start(false)
     }
+  }
+  private finishIntro(continuous: boolean) {
+    const source = this.replayFrom
+    if (!source) {
+      this.start(continuous)
+      return
+    }
+    // Restore the result and personal-best label without submitting a score.
+    this.lobby(source === 'home' ? 'home' : 'report')
+    if (source !== 'home') this.drill.stats = source
+    this.poster(0)
   }
   private start(continuous: boolean) {
     this.mode = 'play'
@@ -166,7 +171,11 @@ export class Game {
       this.mode === 'intro'
         ? 'Opening sequence'
         : 'Wave ' + (this.drill.wave + 1) + '   /   ' + kills + (kills === 1 ? ' drone down' : ' drones down')
-    el('pause-text').textContent = text
+    el('pause-text').textContent = this.replayFrom ? 'Intro replay' : text
+    el('restart').hidden = !!this.replayFrom
+    el('stop-replay').hidden = !this.replayFrom
+    el('stop-replay').textContent = this.replayFrom === 'home' ? 'End replay' : 'Back to results'
+    el('pause').querySelector<HTMLButtonElement>('.home-button')!.hidden = this.replayFrom === 'home'
     this.menu.show('pause')
     this.release()
   }
@@ -174,32 +183,33 @@ export class Game {
     if (this.menu.view !== 'pause') return
     this.menu.show(null)
     this.input.clear()
-    this.capture()
+    if (!this.replayFrom) void this.grabControls()
     this.previous = performance.now()
     this.sound.unlock()
     this.mix()
   }
   private release() {
+    this.keyboard.release()
     this.captureTicket++
     this.pointer = 'idle'
     if (document.pointerLockElement) document.exitPointerLock()
   }
   private lockChanged() {
     if (document.pointerLockElement) {
-      if (this.menu.view) {
+      if (this.menu.view || this.replayFrom) {
         this.release()
         return
       }
       this.pointer = 'locked'
-      el('notice').hidden = true
     } else if (this.pointer === 'locked') {
       this.pause()
     }
   }
-  private async capture() {
+  private async grabControls() {
     const surface = this.stage.renderer.domElement
     const ticket = ++this.captureTicket
     const retry = this.pointer === 'retry'
+    el('notice').hidden = true
     this.pointer = 'capturing'
     try {
       if (document.pointerLockElement !== surface) {
@@ -228,40 +238,44 @@ export class Game {
         4300,
       )
     }
+    // Fullscreen consumes the gesture. Give raw mouse input and its
+    // fallback first use of it, and ignore stale grants after a pause.
+    if (ticket === this.captureTicket) await this.keyboard.acquire()
   }
   private key(e: KeyboardEvent) {
     const code = e.code,
       view = this.menu.view
-    if (e.altKey || e.metaKey) return
-    if (!view && (movementKeys.has(code) || code === 'Tab')) e.preventDefault()
-    if (e.ctrlKey) {
-      if (!view && !e.repeat && (code === 'ControlLeft' || code === 'ControlRight')) {
-        notice('Release Ctrl. Hold C or tap X to crouch.', 2400)
-      }
-      return
-    }
+    if (e.altKey || e.metaKey || (e.ctrlKey && (view || this.replayFrom))) return
+    if (!view && (movementKeys.has(code) || code === 'Tab' || e.ctrlKey)) e.preventDefault()
     if (e.repeat) return
+    if (!view && (code === 'ControlLeft' || code === 'ControlRight') && !this.replayFrom) {
+      void this.keyboard.acquire()
+    }
+    if (e.ctrlKey && code === 'KeyF') return
     if (code === 'KeyF') void this.menu.fullscreen()
     else if (code === 'KeyM') this.menu.mute()
     else if (view) {
       if (code === 'KeyK') this.menu.toggle('controls')
+      if (code === 'KeyI' && (view === 'home' || view === 'report')) this.enter('replay')
       if (code === 'Escape') {
         if (this.menu.back()) return
         if (view === 'pause' && performance.now() - this.lastPause > 280) this.resume()
-        if (view === 'report') this.home()
+        if (view === 'report') this.lobby()
       }
       if (code === 'KeyP' && view === 'pause') this.resume()
       if (code === 'Enter' && !(e.target instanceof HTMLButtonElement)) {
-        if (view === 'home') this.enter(true)
+        if (view === 'home') this.enter('deploy')
         if (view === 'pause') this.resume()
-        if (view === 'report') this.enter(false)
+        if (view === 'report') this.enter('quick')
       }
+    } else if (this.replayFrom && (code === 'Escape' || code === 'Space' || code === 'Enter')) {
+      this.finishIntro(false)
     } else if (code === 'Escape' || code === 'KeyP') {
       this.pause()
     } else if (this.mode === 'intro') {
-      if (code === 'Space' || code === 'Enter') this.start(false)
+      if (code === 'Space' || code === 'Enter') this.finishIntro(false)
       // Carry a held movement into play without buffering jumps or shots.
-      else if (holdKeys.has(code)) this.input.down(code)
+      else if (!this.replayFrom && holdKeys.has(code)) this.input.down(code)
     } else if (code === 'KeyH') {
       this.hud.toggle()
     } else if (movementKeys.has(code)) {
@@ -269,11 +283,14 @@ export class Game {
     }
   }
   private bind() {
-    el('deploy').onclick = () => this.enter(true)
-    for (const id of ['quick', 'restart', 'replay']) el(id).onclick = () => this.enter(false)
+    el('deploy').onclick = () => this.enter('deploy')
+    for (const id of ['quick', 'restart', 'replay']) el(id).onclick = () => this.enter('quick')
     el('resume').onclick = () => this.resume()
+    for (const button of document.querySelectorAll<HTMLButtonElement>('.watch'))
+      button.onclick = () => this.enter('replay')
+    el('stop-replay').onclick = () => this.finishIntro(false)
     for (const button of document.querySelectorAll<HTMLButtonElement>('.home-button'))
-      button.onclick = () => this.home()
+      button.onclick = () => this.lobby()
     for (const button of document.querySelectorAll<HTMLButtonElement>('main button')) {
       button.addEventListener('mouseenter', () => this.sound.ui())
       button.addEventListener('click', () => {
@@ -283,20 +300,36 @@ export class Game {
     window.addEventListener('resize', () => (this.pendingSize = true))
     window.addEventListener('keydown', e => this.key(e))
     window.addEventListener('keyup', e => this.input.up(e.code))
+    window.addEventListener(
+      'wheel',
+      e => {
+        if (e.ctrlKey && !this.menu.view && !this.replayFrom) e.preventDefault()
+      },
+      { passive: false },
+    )
     window.addEventListener('blur', () => this.pause())
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.pause()
       else this.hud.resetFps()
     })
     document.addEventListener('pointerlockchange', () => this.lockChanged())
+    document.addEventListener('fullscreenchange', () => {
+      if (this.menu.view || this.replayFrom) return
+      if (document.fullscreenElement) void this.keyboard.acquire()
+      else {
+        this.keyboard.release()
+        this.input.clear()
+        this.keyboard.warn()
+      }
+    })
     document.addEventListener('contextmenu', e => {
       if (!this.menu.view) e.preventDefault()
     })
     document.addEventListener('mousedown', e => {
-      if (this.menu.view) return
+      if (this.menu.view || this.replayFrom) return
       e.preventDefault()
       if (this.pointer === 'retry') {
-        void this.capture()
+        void this.grabControls()
         return
       }
       if (this.pointer === 'capturing') return
@@ -361,7 +394,7 @@ export class Game {
   play(dt: number, control: Controls) {
     this.advance(dt, control)
     this.stage.draw(this.time)
-    this.hud.draw(this.player, this.drill, this.time)
+    this.hud.draw(this.player, this.drill, this.time, this.keyboard.locked)
     if (this.finished > 1.386) this.end()
   }
   frame = (now: number) => {
@@ -382,8 +415,8 @@ export class Game {
       this.cinematic = Math.min(this.cinematic + dt, introSeconds)
       this.time = this.director.frame(this.cinematic, this.menu.options.field)
       if (this.cinematic >= introSeconds) {
-        this.start(true)
-        this.play(0, idle())
+        this.finishIntro(true)
+        if (!this.menu.view) this.play(0, idle())
       } else this.stage.draw(this.time)
     } else if (this.mode === 'play') {
       this.play(Math.min(dt, 0.164), this.input.sample())
