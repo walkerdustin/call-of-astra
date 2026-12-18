@@ -20,6 +20,7 @@
     "stress": "node tools/stress.mjs",
     "film": "node tools/film.mjs",
     "shrike": "node tools/reel.mjs --pistol",
+    "showcase": "node tools/showcase.mjs",
     "reel": "node tools/reel.mjs",
     "trailer": "node tools/trailer.mjs",
     "stills": "node tools/stills.mjs",

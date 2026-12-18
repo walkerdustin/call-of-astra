@@ -7,14 +7,21 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
 
-const files = [
-  ['Trailer 4K', 3840, introSeconds + 15],
-  ['Hook 4K', 3840, introSeconds],
-  ['Trailer 1080p', 1920, introSeconds + 15],
-  ['Hook 1080p', 1920, introSeconds],
-  ['Gameplay', 1920, 21.75],
-  ['Shrike', 1920, 22],
+const showcase = [
+  ['Showcase 1080p', 1920, introSeconds + 28.5],
+  ['Showcase 4K', 3840, introSeconds + 28.5],
 ]
+const files = process.argv.includes('--showcase-only')
+  ? showcase
+  : [
+      ['Trailer 4K', 3840, introSeconds + 15],
+      ['Hook 4K', 3840, introSeconds],
+      ['Trailer 1080p', 1920, introSeconds + 15],
+      ['Hook 1080p', 1920, introSeconds],
+      ['Gameplay', 1920, 21.75],
+      ['Shrike', 1920, 22],
+      ...showcase,
+    ]
 const screen = '.work/showreel.html'
 await mkdir('.work', { recursive: true })
 await writeFile(
@@ -40,7 +47,7 @@ try {
         v.src = src
       })
       const timeout = new Promise((_, reject) =>
-        setTimeout(() => reject(Error('No playback at ' + v.currentTime)), 36000),
+        setTimeout(() => reject(Error('No playback at ' + v.currentTime)), 50000),
       )
       await Promise.race([timeout, loaded])
       const end = new Promise((resolve, reject) => {
@@ -74,7 +81,8 @@ try {
     assert.ok(frames.frames >= duration * 60 - 1)
     results[name] = frames
   }
-  await writeFile('.work/playback.json', JSON.stringify(results, null, 2))
+  const file = files === showcase ? 'showcase-playback' : 'playback'
+  await writeFile('.work/' + file + '.json', JSON.stringify(results, null, 2))
 } finally {
   await browser.close()
 }

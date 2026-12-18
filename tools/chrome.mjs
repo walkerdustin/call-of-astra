@@ -8,20 +8,25 @@ import { resolve } from 'node:path'
 
 export async function inChrome(
   fn,
-  { width = 1920, height = 1080, mode = 'qa', local, production = false } = {},
+  { width = 1920, height = 1080, mode = 'qa', local, production = false, plugins = [] } = {},
 ) {
   await mkdir('.work', { recursive: true })
   let url, server, browser
   try {
     if (local) url = pathToFileURL(resolve(local)).href
-    else if (process.env.ASTRA_ORIGIN) url = process.env.ASTRA_ORIGIN + '/?' + mode
+    // Capture plugins need their own local frame receiver.
+    else if (process.env.ASTRA_ORIGIN && !plugins.length) url = process.env.ASTRA_ORIGIN + '/?' + mode
     else {
       const vite = await import('vite')
       const host = '127.0.0.1'
       const network = { host, port: 5178, strictPort: false, open: false }
       if (production) server = await vite.preview({ preview: network, logLevel: 'error' })
       else {
-        server = await vite.createServer({ server: { ...network, hmr: false, watch: null }, logLevel: 'error' })
+        server = await vite.createServer({
+          plugins,
+          server: { ...network, hmr: false, watch: null },
+          logLevel: 'error',
+        })
         await server.listen()
       }
       url = server.resolvedUrls.local[0] + '?' + mode

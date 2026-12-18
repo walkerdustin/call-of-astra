@@ -50,12 +50,15 @@ The game targets desktop Chrome on Windows with hardware acceleration, WebGL 2 a
 
 ## Trailer and gameplay
 
+- [38.5-second gameplay showcase at 1080p](release/Cold%20Start%20-%20Showcase%201080p.mp4) · [4K copy](release/Cold%20Start%20-%20Showcase%204K.mp4)
 - [25-second trailer in 4K](release/Cold%20Start%20-%20Trailer%204K.mp4) · [1080p copy](release/Cold%20Start%20-%20Trailer%201080p.mp4)
 - [10-second opening in 4K](release/Cold%20Start%20-%20Hook%204K.mp4) · [1080p copy](release/Cold%20Start%20-%20Hook%201080p.mp4) · [48 kHz, 24-bit stereo mix](release/Cold%20Start%20-%20Hook.wav)
 - [22-second Shrike run at 1080p](release/Cold%20Start%20-%20Shrike.mp4) · [21.75-second Kestrel run at 1080p](release/Cold%20Start%20-%20Gameplay.mp4)
 - [P-12 Shrike in 4K](release/Stills/22%20-%20P-12%20Shrike%204K.png) · [Iron sights in 4K](release/Stills/23%20-%20Sight%20picture%204K.png) · [All stills](release/Stills)
 
 The movies use 60 fps H.264 video and stereo AAC audio. The opening is 600 frames. For the film export, the renderer samples the scene eight times per frame to accumulate subpixel detail and motion blur.
+
+The showcase opens on the drone and follows the breach straight into a single run through all three waves. Both the Kestrel and the Shrike get a full inspection, a sprint, aimed shots, hip fire and a reload. The Shrike also runs dry for a slide-lock reload before the final shot. The gameplay export uses six samples per frame and the in-game sound mix, with the room ambience carried across the handoff.
 
 The trailer continues directly from the opening through one uninterrupted 12.5-second run. Its HUD fades in after the inspection. A dedicated score accompanies the game sounds, and the final 2.5 seconds show the title. The separate gameplay recordings show complete trials with the regular HUD, in-game mix and results screen. The Shrike run includes the chamber check, sprint, iron sights, hip fire and both reloads. All runs use scripted controls, the actual simulation and real scoring. The movies are frame-by-frame exports. The playable build renders live.
 
@@ -88,6 +91,7 @@ For a local deployment after `npm ci`, run `npx wrangler login` once and then `n
 - `npm.cmd run playtest -- --pictures` saves review frames in `.work/`.
 - `npm.cmd run check:pistol -- --pictures` uses Chrome mouse and keyboard events to switch weapons, check sight alignment, fire out of a sprint, interrupt a reload, empty a magazine and complete a pistol-only trial.
 - `npm.cmd run check:media` checks the exported video frames, cuts, duration and audio. Run `npm.cmd run check:playback` separately to play the files in headless Chrome and log the browser's dropped-frame counts in `.work/playback.json`.
+- Append `-- --showcase-only` to either media check to test just the two showcase files. The focused playback report is in `.work/showcase-playback.json`.
 
 The browser checks use the installed Chrome, disposable profiles and muted system output for the test browser. They leave the desktop sound level alone.
 
@@ -103,6 +107,7 @@ npm.cmd run art
 npm.cmd run sound
 npm.cmd run build
 npm.cmd run film
+npm.cmd run showcase
 npm.cmd run reel
 npm.cmd run shrike
 npm.cmd run trailer
@@ -112,6 +117,6 @@ npm.cmd run check:media
 
 The art tools construct the geometry, draw stencils and wear maps, and trace 256 samples per shading point with Embree. The smoke generator bakes 64 volumetric frames for the door impact. During the blast the renderer samples the volume against scene depth. The two source images used for the mountain backdrop and concrete came from the built-in Image Generation tool. Their exact prompts are in [Art sources](assets/ART.md).
 
-The sound tools synthesize the score, impacts, movement, motors and ambience. The three PA phrases use Microsoft Zira Desktop through Windows Speech. The film tools use installed Chrome and the FFmpeg binary from `imageio-ffmpeg` or the `FFMPEG` environment variable. The opening export uses `.work/intro.wav` when available and can fall back to the shipped Ogg. Generating the sound first also makes the separate lossless WAV available. The trailer requires the 4K opening. Run the movie exports before extracting stills.
+The sound tools synthesize the score, impacts, movement, motors and ambience. The three PA phrases use Microsoft Zira Desktop through Windows Speech. The film tools use installed Chrome and the FFmpeg binary from `imageio-ffmpeg` or the `FFMPEG` environment variable. The opening export uses `.work/intro.wav` when available and can fall back to the shipped Ogg. Generating the sound first also makes the separate lossless WAV available. The trailer and showcase require the 4K opening. Run the movie exports before extracting stills.
 
 The renderer uses Three.js and three-mesh-bvh. Teko, Barlow Condensed and IBM Plex Mono ship locally through Fontsource. The combined licenses are in `dist/THIRD_PARTY.txt` and embedded in the offline HTML.

@@ -76,6 +76,17 @@ def evaluate(label, size, opening=False, trailer=False):
             corr = np.corrcoef(pcm.ravel(), sound[:count].ravel())[0, 1]
             print("  Sample-aligned correlation to PCM", round(corr, 5))
             assert corr > 0.97
+    elif label.startswith("Showcase"):
+        assert len(decoded) == OPENING + 1710 and length <= 40
+        assert changes[OPENING - 1] < 4, "Visible cut from the entry into gameplay"
+        assert np.min(luminance[:-18]) > 12 and luminance[-1] < 19
+        # Camera motion continues until the results screen arrives.
+        assert np.all(changes[: OPENING + 1612] > 0.01), "Repeated frame during play"
+        assert np.max(np.abs(sound[-2400:])) < 0.05
+        for marker in (0.25, 6.75, 11.35, 14.03, 16.8, 20.48, 23.35, 24.44, 33.97, 35.47, 36.68):
+            start = int(marker * SAMPLES)
+            assert np.max(np.abs(sound[start : start + 19200])) > 0.01, marker
+        print("  Mean luma change at handoff", changes[OPENING - 1].round(3))
     elif trailer:
         assert len(decoded) == TITLE + 150
         assert changes[OPENING - 1] < 5, "Jump at the end of the opening"
@@ -100,10 +111,25 @@ def evaluate(label, size, opening=False, trailer=False):
     return luminance
 
 
+def check_showcase():
+    hd = evaluate("Showcase 1080p", (1920, 1080))
+    ultra = evaluate("Showcase 4K", (3840, 2160))
+    print("Maximum average luminance error across showcase resolutions", round(abs(hd - ultra).max(), 3))
+    assert abs(hd - ultra).max() < 1
+    assert np.array_equal(
+        decode_sound(RELEASE / "Cold Start - Showcase 1080p.mp4"),
+        decode_sound(RELEASE / "Cold Start - Showcase 4K.mp4"),
+    ), "Audio differs between showcase copies"
+
+
 if __name__ == "__main__":
     cli = argparse.ArgumentParser()
     cli.add_argument("--opening-only", action="store_true")
+    cli.add_argument("--showcase-only", action="store_true")
     args = cli.parse_args()
+    if args.showcase_only:
+        check_showcase()
+        raise SystemExit
     hd = evaluate("Hook 1080p", (1920, 1080), True)
     ultra = evaluate("Hook 4K", (3840, 2160), True)
     print("Maximum average luminance error across resolutions", round(abs(hd - ultra).max(), 3))
@@ -111,6 +137,7 @@ if __name__ == "__main__":
     if not args.opening_only:
         evaluate("Gameplay", (1920, 1080))
         evaluate("Shrike", (1920, 1080))
+        check_showcase()
         thd = evaluate("Trailer 1080p", (1920, 1080), trailer=True)
         tuhd = evaluate("Trailer 4K", (3840, 2160), trailer=True)
         assert np.array_equal(ultra, tuhd[:OPENING]), "Opening has changed"

@@ -40,21 +40,15 @@ class Chase extends Operator {
 const shutter = 0.46
 const samples = 6
 
-export class Sequence extends Take {
-  constructor(game, audio) {
-    super(game, audio, new Chase(game, timeline))
-    // Let the trailer score replace the in-game music. Preserve positional SFX.
-    game.sound.settings(0.78, 0, true)
+export class SampledTake extends Take {
+  constructor(game, audio, operator, audioSeconds) {
+    super(game, audio, operator, audioSeconds)
     const scale = Math.max(1, Math.sqrt((innerWidth * innerHeight) / 2950000)) + 1e-8
     this.exposure = new Exposure(game, scale)
     if (this.screen.width !== innerWidth || this.screen.height !== innerHeight) throw Error('Viewport mismatch')
-    this.lastShot = 0
-    this.shots = []
   }
-  async next(capture = true, fast = false) {
+  sample(frame, capture, fast) {
     const g = this.game
-    const frame = this.frame++
-    await this.audioFrame(frame)
     const control = this.operator.controls(frame)
     let step = 0
     const advance = () => {
@@ -62,7 +56,10 @@ export class Sequence extends Take {
       // mouse distance and press actions exactly once per output frame.
       const slice = step ? shutter / samples : 1 - (shutter * (samples - 1)) / samples
       const c = { ...control, dx: control.dx * slice, dy: control.dy * slice }
-      if (step) c.reload = c.jump = c.inspect = false
+      if (step) {
+        c.reload = c.jump = c.inspect = c.pressed = false
+        c.select = undefined
+      }
       g.advance(frame || step ? slice / 60 : 0, c)
       step++
       return g.time
@@ -72,6 +69,22 @@ export class Sequence extends Take {
       if (capture) g.stage.draw(g.time)
     } else this.exposure.capture(samples, advance)
     this.operator.update()
+  }
+}
+
+export class Sequence extends SampledTake {
+  constructor(game, audio) {
+    super(game, audio, new Chase(game, timeline))
+    // Let the trailer score replace the in-game music. Preserve positional SFX.
+    game.sound.settings(0.78, 0, true)
+    this.lastShot = 0
+    this.shots = []
+  }
+  async next(capture = true, fast = false) {
+    const g = this.game
+    const frame = this.frame++
+    await this.audioFrame(frame)
+    this.sample(frame, capture, fast)
     const { stats } = g.drill
     if (this.lastShot !== stats.shots) {
       this.lastShot = stats.shots

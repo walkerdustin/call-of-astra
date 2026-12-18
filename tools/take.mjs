@@ -140,19 +140,19 @@ export class Operator {
 }
 
 export class Take {
-  constructor(game, sound, operator = new Operator(game)) {
+  constructor(game, sound, operator = new Operator(game), audioSeconds = 24) {
     this.game = game
     this.operator = operator
     const { stage, sound: mix } = game
     if (sound) {
-      const ctx = (this.audio = new OfflineAudioContext(2, 48000 * 24, 48000))
+      const ctx = (this.audio = new OfflineAudioContext(2, 48000 * audioSeconds, 48000))
       mix.connect(ctx)
       game.mix()
     }
     this.canvas = document.createElement('canvas')
     this.canvas.width = innerWidth
     this.canvas.height = innerHeight
-    this.g = this.canvas.getContext('2d', { alpha: false })
+    this.g = this.canvas.getContext('2d', { alpha: false, willReadFrequently: true })
     this.g.imageSmoothingQuality = 'high'
     this.screen = stage.renderer.domElement
     this.hud = document.querySelector('#hud')
