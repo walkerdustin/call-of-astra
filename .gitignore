@@ -11,3 +11,6 @@ __pycache__/
 playwright-report/
 test-results/
 .ruff_cache/
+.wrangler/
+.dev.vars
+.dev.vars.*

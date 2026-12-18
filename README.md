@@ -74,6 +74,12 @@ npm.cmd run dev
 
 Open the loopback address Vite prints. For a release, run `npm.cmd run build`. This creates the offline file in `release/` and a site in `dist/`, also packaged as [Cold Start - Web.zip](release/Cold%20Start%20-%20Web.zip). Serve the contents of `dist/` over HTTP with `index.html` at the root, or test it with `npm.cmd run preview`. Both versions include third-party notices. Build outputs, media, test captures and the local Python environment are ignored by Git.
 
+### Deploy to Cloudflare Workers
+
+The `call-of-astra` Worker serves only the static files in `dist/`. For a Git-connected deployment, connect this repository in Workers Builds, select `main` as the production branch, and use the repository root. Set the build command to `npm run build` and the deploy command to `npx wrangler deploy`.
+
+For a local deployment after `npm ci`, run `npx wrangler login` once and then `npm run deploy` to rebuild and publish. To check the configuration without publishing, run `npm run deploy -- --dry-run`.
+
 ### Checks
 
 - `npm.cmd run verify` runs the motion and scoring tests, builds the game and launches isolated Chrome sessions for a full trial, stress tests, and checks of both production versions. The offline test blocks network requests.
