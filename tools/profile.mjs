@@ -33,14 +33,17 @@ const result = await inChrome(
         [1.2, 'smoke'],
         [4 / 3, 'trial'],
         [2, 'opening'],
+        [1.2, 'shrike'],
       ]) {
         stage.resize(scale)
         game.menu.show(null)
         director.reset()
         game.time = 0
-        if (name === 'trial') {
+        const playing = name === 'trial' || name === 'shrike'
+        if (playing) {
           game.start(false)
           game.equip = 1
+          if (name === 'shrike') game.advance(0.39, { ...idle, select: 'shrike' })
           drill.wave = 2
           drill.deploy(true)
         }
@@ -48,7 +51,7 @@ const result = await inChrome(
         const batch = 10,
           count = 12
         const renderFrame = i => {
-          if (name !== 'trial') {
+          if (!playing) {
             const offset =
               name === 'smoke' ? opening.blast - opening.iris + i / 60 : (i * introSeconds) / (count * batch)
             stage.draw(director.frame(offset))

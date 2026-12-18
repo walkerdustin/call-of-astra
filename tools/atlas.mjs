@@ -431,17 +431,110 @@ for (const it of items.sort((a, b) => b.h - a.h)) {
     h = 0
   }
   if (y + it.h + pad > M) throw Error('Marking atlas full')
-  ctx.save()
-  ctx.translate(x, y)
-  ctx.beginPath()
-  ctx.rect(0, 0, it.w, it.h)
-  ctx.clip()
-  it.paint(it.w, it.h)
-  ctx.restore()
-  atlas[it.id] = [x / N, 1 - (y + it.h) / M, it.w / N, it.h / M]
+  stamp(it.id, x, y, it.w, it.h, it.paint)
   x += it.w + pad * 2
   h = Math.max(h, it.h)
 }
+
+// The first shelf has spare space under the two short warning plates.
+// Keep the original UVs stable for assets that have already been baked.
+function stamp(id, x, y, w, h, draw) {
+  for (const [other, uv] of Object.entries(atlas)) {
+    const [left, top, width, height] = [N * uv[0], M * (1 - uv[1] - uv[3]), N * uv[2], M * uv[3]]
+    if (left < x + w + pad && left + width + pad > x && top < y + h + pad && top + height + pad > y)
+      throw Error('Overlapping markings ' + other + ' and ' + id)
+  }
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.beginPath()
+  ctx.rect(0, 0, w, h)
+  ctx.clip()
+  draw(w, h)
+  ctx.restore()
+  atlas[id] = [x / N, 1 - (y + h) / M, w / N, h / M]
+}
+stamp('shrike', 2360, 420, 876, 176, () => {
+  sigil(3, 10, 161)
+  text('S H R I K E', 200, 6, 667, 106)
+  rect(4, 143, 160, 23, orange)
+  micro('A S T R A   /   P - 1 2    .    S E M I', 200, 139, 666, 31)
+})
+stamp('talon', 3258, 420, 356, 336, () => {
+  // Swept wings and the hooked bill of the squadron insignia.
+  for (const d of [-1, 1]) {
+    ctx.save()
+    ctx.translate(178, 0)
+    ctx.scale(d, 1)
+    polygon([
+      [173, 6],
+      [150, 92],
+      [51, 178],
+      [32, 122],
+    ])
+    polygon(
+      [
+        [136, 130],
+        [114, 194],
+        [45, 244],
+        [53, 204],
+      ],
+      orange,
+    )
+    polygon([
+      [95, 226],
+      [36, 307],
+      [24, 277],
+    ])
+    ctx.restore()
+  }
+  polygon([
+    [129, 110],
+    [187, 82],
+    [227, 104],
+    [206, 108],
+    [212, 137],
+    [189, 122],
+    [202, 189],
+    [178, 331],
+    [155, 189],
+    [162, 138],
+  ])
+  polygon(
+    [
+      [166, 106],
+      [201, 103],
+      [188, 114],
+    ],
+    ink,
+  )
+})
+stamp('lot', 2360, 616, 876, 142, () => {
+  barcode(3, 2, 368, 104, ice)
+  micro('0 4 0 7  /  9 2 0 6', 4, 116, 367, 24)
+  rect(404, 4, 7, 136, orange)
+  text('P–12', 447, 4, 242, 81)
+  for (let i = 0; i < 3; i++)
+    polygon(
+      [
+        [739 + 48 * i, 5],
+        [776 + 48 * i, 5],
+        [751 + 48 * i, 85],
+        [714 + 48 * i, 85],
+      ],
+      orange,
+    )
+  micro('M K   I I    //   0 7', 448, 109, 420, 29)
+})
+stamp('twelve', 3636, 420, 402, 171, () => {
+  text('12', 6, 5, 202, 158)
+  micro('R D', 238, 6, 153, 55)
+  stripes(235, 87, 161, 76, orange, 21)
+})
+stamp('proof', 3636, 616, 402, 129, () => {
+  micro('A S T R A', 6, 6, 387, 65)
+  rect(6, 89, 387, 6, orange)
+  micro('P R O O F   //   0 7', 8, 103, 384, 23)
+})
 console.log('Markings:', items.length, 'height:', y + h)
 mkdirSync('.work', { recursive: true })
 writeFileSync('.work/atlas.json', JSON.stringify(atlas))

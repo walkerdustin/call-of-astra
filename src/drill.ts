@@ -9,11 +9,11 @@ import { Vesper } from './vesper.ts'
 
 const spread = random(8221)
 const shapes = [
-  [0, 0, 0.276, 0.185, 0.185, 0.089], // Iris
-  [0, -0.013, -0.012, 0.394, 0.337, 0.426],
-  [-0.604, 0.065, -0.047, 0.339, 0.183, 0.342],
-  [0.604, 0.065, -0.047, 0.339, 0.183, 0.342],
-]
+  ['iris', 0, 0, 0.276, 0.185, 0.185, 0.089],
+  ['hull', 0, -0.013, -0.012, 0.394, 0.337, 0.426],
+  ['rotor', -0.604, 0.065, -0.047, 0.339, 0.183, 0.342],
+  ['rotor', 0.604, 0.065, -0.047, 0.339, 0.183, 0.342],
+] as const
 const slots: Anchor[][] = [
   [
     [0, 2.067, 1.18],
@@ -131,6 +131,7 @@ export type Contact = {
   normal: T.Vector3
   drone: Target | null
   core: boolean
+  hull: boolean
   killed: boolean
   score: number
 }
@@ -161,8 +162,9 @@ export function droneHit(ray: T.Ray, root: T.Object3D) {
   localOrigin.copy(ray.origin).sub(root.position).applyQuaternion(q)
   localDir.copy(ray.direction).applyQuaternion(q)
   let distance = Infinity,
-    core = false
-  for (const [x, y, z, rx, ry, rz] of shapes) {
+    core = false,
+    hull = false
+  for (const [part, x, y, z, rx, ry, rz] of shapes) {
     const a = (localOrigin.x - x) / rx,
       b = (localOrigin.y - y) / ry,
       c = (localOrigin.z - z) / rz
@@ -175,15 +177,16 @@ export function droneHit(ray: T.Ray, root: T.Object3D) {
     if (discriminant < 0) continue
     const t = (-offset - Math.sqrt(discriminant)) / len
     if (t < 0) continue
-    if (rz === 0.089) core = true
+    if (part === 'iris') core = true
     if (t >= distance) continue
     distance = t
+    hull = part !== 'rotor'
     normal
       .set((a + t * u) / rx, (b + t * v) / ry, (c + t * w) / rz)
       .normalize()
       .applyQuaternion(root.quaternion)
   }
-  return { distance, core }
+  return { distance, core, hull }
 }
 
 export class Drill {
@@ -248,8 +251,8 @@ export class Drill {
     temp.origin.copy(camera.position)
     camera.getWorldDirection(temp.direction)
     const s = this.stats
-    // The first shot at rest and all aimed shots follow the center of the hologram.
-    const sigma = (1 - p.aim) * 0.0085 * (p.spread + 0.61 * p.walking)
+    // The first shot at rest and all aimed shots follow the physical sight line.
+    const sigma = (1 - p.aim) * p.loadout.tuning.hipSpread * (p.spread + 0.61 * p.walking)
     scratch
       .set((spread() - 0.5) * sigma * 2, (spread() - 0.5) * sigma * 2, 0)
       .applyQuaternion(camera.quaternion)
@@ -264,7 +267,9 @@ export class Drill {
     s.hits++
     const actor = hit.drone
     actor.kick = 1
-    actor.health -= hit.core ? 2 : 1
+    // The heavier round breaks the central housing in one hit. Clipping a
+    // rotor still needs a follow-up, and only the iris awards the bonus.
+    actor.health -= hit.core || (p.pistol && hit.hull) ? 2 : 1
     if (actor.health <= 0) {
       actor.status = 'out'
       actor.visible = actor.pod.root.visible = false
@@ -298,6 +303,7 @@ export class Drill {
     }
     let d = hit?.distance ?? 74
     let core = false,
+      hull = false,
       target: Target | null = null
     const axis = new T.Vector3()
     axis.copy(hit?.face?.normal ?? ray.direction)
@@ -315,9 +321,18 @@ export class Drill {
       if (result.distance >= d) continue
       d = result.distance
       core = result.core
+      hull = result.hull
       target = t
       axis.copy(normal)
     }
-    return { point: ray.at(d, new T.Vector3()), normal: axis, drone: target, core, killed: false, score: 0 }
+    return {
+      point: ray.at(d, new T.Vector3()),
+      normal: axis,
+      drone: target,
+      core,
+      hull,
+      killed: false,
+      score: 0,
+    }
   }
 }

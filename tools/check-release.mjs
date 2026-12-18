@@ -44,7 +44,7 @@ async function check(page) {
   assert.deepEqual(state.fonts, ['loaded', 'loaded', 'loaded'])
   if (offline) {
     assert.equal(state.network, 0)
-    assert.equal(state.packaged, 54)
+    assert.equal(state.packaged, 70)
   }
   await after(page, 311)
   if (keep) await snapshot(page, label + '-title')
@@ -102,6 +102,27 @@ async function check(page) {
       'Unexpected opening duration ' + ms,
     )
   await after(page, 381)
+  // Read only the weapon labels the shipped HUD actually paints. Neither
+  // build should need a developer hook to verify the sidearm handoff.
+  await page.evaluate(() => {
+    const hud = document.querySelector('#hud').getContext('2d')
+    const text = hud.fillText.bind(hud)
+    window.slotHint = ''
+    hud.fillText = (label, ...args) => {
+      if (label === 'SHRIKE' || label === 'PISTOL') window.slotHint = label
+      text(label, ...args)
+    }
+  })
+  await wait(() => window.slotHint === 'PISTOL')
+  await key('2')
+  await wait(() => window.slotHint === 'SHRIKE')
+  await after(page, 294)
+  await key('v')
+  await after(page, 587)
+  if (keep) await snapshot(page, label + '-shrike')
+  await key('1')
+  await wait(() => window.slotHint === 'PISTOL')
+  await after(page, 273)
   await page.mouse.down({ button: 'right' })
   await after(page, 292)
   assert.match(await fps.textContent(), /^[1-9]\d* FPS$/)

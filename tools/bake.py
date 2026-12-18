@@ -53,7 +53,7 @@ def read(name):
 class Lighting:
     def __init__(self, meta, mesh, idx):
         self.room = meta["name"] == "hangar"
-        self.tiny = meta["name"] in ("kestrel", "breach")
+        self.tiny = meta["name"] in ("kestrel", "breach", "shrike")
         self.bias = 0.006 if self.room else (0.00048 if self.tiny else 0.0012)
         self.radius = 1.15 if self.room else (0.042 if self.tiny else 0.21)
         self.sun = unit(np.array(meta["sun"], F))
@@ -163,8 +163,25 @@ def bake(name, samples):
     meta, mesh, triangles, pieces = read(name)
     print(name, f"{len(mesh):,} vertices, {len(triangles):,} opaque faces", flush=True)
     if samples:
-        light = Lighting(meta, mesh, triangles)
+        # Detached props share a local origin with the irons in the rig.
+        # Trace their own contact shadows without darkening the slide.
         data = np.ascontiguousarray(mesh[:, :6])
+        if name == "shrike":
+            base = 0
+            for part in meta["parts"]:
+                offset = {
+                    "mag": 1.0,
+                    "rounds": 1.0,
+                    "brass": 2.0,
+                    "fist": 3.0,
+                    "grasp": 4.0,
+                    "chamber": 5.0,
+                    "indexClear": 6.0,
+                    "indexFlat": 7.0,
+                }.get(part["name"], 0)
+                data[base : base + part["v"], 0] += offset
+                base += part["v"]
+        light = Lighting(meta, mesh if name == "hangar" else data, triangles)
         key = np.round(data * 1e5).astype(np.int32).view("V24").ravel()
         _, keep, reverse = np.unique(key, return_index=True, return_inverse=True)
         surface = data[keep]

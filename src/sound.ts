@@ -10,6 +10,21 @@ const clips = [
   'pulse1',
   'pulse2',
   'pulse3',
+  'shrike0',
+  'shrike1',
+  'shrike2',
+  'shrike3',
+  'brass0',
+  'brass1',
+  'holster',
+  'draw',
+  'check',
+  'latch',
+  'grab',
+  'seat',
+  'release',
+  'close',
+  'lock',
   'chip0',
   'chip1',
   'chip2',
@@ -284,8 +299,21 @@ export class Sound {
       seal: 0.388,
       ready: 0.267,
       inspect: 0.187,
+      holster: 0.247,
+      draw: 0.284,
+      latch: 0.361,
+      grab: 0.278,
+      seat: 0.454,
+      release: 0.399,
+      check: 0.312,
     }
-    this.play(event, gain[event], event === 'empty' ? -0.235 : 0.094, randomRate(0.039))
+    const speed = this.player.pistol && (event === 'up' || event === 'down') ? 1.274 : 1
+    this.play(event, gain[event], event === 'empty' ? -0.235 : 0.042, speed * randomRate(0.039))
+  }
+  brass(at: Vector3) {
+    const { d, pan } = position(this.player, at)
+    const gain = (at.z > room.halfDepth ? 0.096 : 0.186) / (1 + d * 0.37)
+    this.play(Math.random() > 0.5 ? 'brass0' : 'brass1', gain, pan * 0.77, randomRate(0.077))
   }
   tumble(at: Vector3) {
     const { d, pan } = position(this.player, at)
@@ -295,7 +323,11 @@ export class Sound {
   }
   shot(hit: Contact, chain: number) {
     this.lastFire = (this.lastFire + 1 + Math.floor(Math.random() * 3)) % 4
-    this.play(('pulse' + this.lastFire) as Clip, 0.861, 0.035, randomRate(0.032))
+    if (this.player.pistol) {
+      this.play(('shrike' + this.lastFire) as Clip, 0.939, 0.027, randomRate(0.021))
+      if (this.player.ammo) this.play('close', 0.213, 0.127, randomRate(0.068), 0.065)
+      else this.play('lock', 0.337, 0.113, randomRate(), 0.034)
+    } else this.play(('pulse' + this.lastFire) as Clip, 0.861, 0.035, randomRate(0.032))
     const { d, pan } = position(this.player, hit.point)
     const volume = clamp(15 / (d + 8), 0.22, 1)
     if (hit.killed) {

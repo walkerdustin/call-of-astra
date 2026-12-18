@@ -14,7 +14,7 @@ export const holdKeys = new Set([
   'ShiftLeft',
   'ShiftRight',
 ])
-export const movementKeys = new Set([...holdKeys, 'KeyX', 'Space', 'KeyR', 'KeyV'])
+export const movementKeys = new Set([...holdKeys, 'KeyX', 'Space', 'KeyR', 'KeyV', 'KeyQ', 'Digit1', 'Digit2'])
 // Capture only the keys used in play. Escape stays with the browser.
 const bindings = [...movementKeys, 'KeyP', 'KeyH', 'KeyF', 'KeyM', 'Enter']
 type KeyboardLock = { lock(codes: string[]): Promise<void>; unlock(): void }

@@ -32,7 +32,11 @@ async function boot() {
     return v
   })
   const kestrel = model('kestrel').then(v => {
-    add(11)
+    add(6)
+    return v
+  })
+  const shrike = model('shrike').then(v => {
+    add(5)
     return v
   })
   const vesper = model('vesper').then(v => {
@@ -51,12 +55,12 @@ async function boot() {
   const player = new Player(room.meta.blocks)
   const sound = new Sound(player)
   const decoding = sound.load(() => add(22 / Sound.count))
-  const [images, weapon, drone, kit] = await Promise.all([art, kestrel, vesper, breach, fonts])
+  const [images, weapon, pistol, drone, kit] = await Promise.all([art, kestrel, shrike, vesper, breach, fonts])
   status.textContent = 'Lighting flight deck'
   const stage = new Stage(view, images, room)
   stage.bakeLighting()
   add(9)
-  const game = new Game(stage, room, weapon, drone, kit, player, sound)
+  const game = new Game(stage, room, weapon, pistol, drone, kit, player, sound)
   await decoding
   status.textContent = 'Calibrating range'
   add(9)

@@ -36,6 +36,7 @@ from dsp import (
 )
 from intro import bridge_sounds, opening
 from scipy import signal
+from sidearm import sidearm
 
 
 def pulse(i):
@@ -387,6 +388,7 @@ def main():
     anthem()
     rupture()
     bridge_sounds()
+    sidearm()
     print(f"{len(bank)} sounds at {RATE} Hz")
 
 

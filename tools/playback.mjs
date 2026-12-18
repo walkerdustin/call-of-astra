@@ -13,6 +13,7 @@ const files = [
   ['Trailer 1080p', 1920, introSeconds + 15],
   ['Hook 1080p', 1920, introSeconds],
   ['Gameplay', 1920, 21.75],
+  ['Shrike', 1920, 22],
 ]
 const screen = '.work/showreel.html'
 await mkdir('.work', { recursive: true })

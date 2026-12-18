@@ -32,7 +32,7 @@ test('short clicks are consumed exactly once, motion is relative, pause clears h
   input.down('KeyW')
   input.down('Mouse2')
   const s = input.sample()
-  assert.deepEqual(s, { ...idle(), ahead: 1, shoot: true, aim: true, dx: 20, dy: -5 })
+  assert.deepEqual(s, { ...idle(), ahead: 1, shoot: true, pressed: true, aim: true, dx: 20, dy: -5 })
   assert.deepEqual(input.sample(), { ...idle(), ahead: 1, aim: true })
   input.clear()
   assert.deepEqual(input.sample(), idle())
@@ -278,6 +278,25 @@ function range(wallZ = -12) {
   drill.tick(0.016, 0.016, cam, false)
   return { p, drill, cam, events }
 }
+
+test('a Shrike round breaks the hull, clipping a rotor needs a second hit and the iris keeps its bonus', () => {
+  for (const [x, score] of [
+    [0, 150],
+    [0.236, 100],
+    [0.62, 0],
+  ]) {
+    const { p, drill, cam } = range()
+    p.tick(0.15, { ...idle(), select: 'shrike' })
+    p.tick(0.22, idle())
+    p.aim = 1
+    cam.lookAt(drill.targets[0].position.clone().add(new T.Vector3(x, 0, 0)))
+    const hit = drill.shoot(cam, p)
+    assert.equal(hit.killed, score > 0)
+    assert.equal(hit.core, x === 0)
+    assert.equal(drill.stats.score, score)
+    if (!score) assert.equal(drill.shoot(cam, p).score, 100)
+  }
+})
 
 test('solid scenery blocks hits, and floor impacts land at height zero', () => {
   const { p, drill, cam } = range(5)

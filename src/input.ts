@@ -1,3 +1,5 @@
+import type { Selection } from './loadout.ts'
+
 export interface Controls {
   ahead: number
   side: number
@@ -8,6 +10,8 @@ export interface Controls {
   jump: boolean
   inspect: boolean
   shoot: boolean
+  pressed?: boolean
+  select?: Selection
   aim: boolean
   reload: boolean
 }
@@ -32,6 +36,8 @@ export function idle(): Controls {
     jump: false,
     inspect: false,
     shoot: false,
+    pressed: false,
+    select: undefined,
     aim: false,
     reload: false,
   }
@@ -42,16 +48,23 @@ export class Input {
   held = new Set<string>()
   private pressed = new Set<string>()
   private crouched = false
+  private selection?: Selection
   private dx = 0
   private dy = 0
   down(code: string) {
     if (this.held.has(code)) return
+    if (code === 'Digit1') this.selection = 'kestrel'
+    if (code === 'Digit2') this.selection = 'shrike'
+    if (code === 'KeyQ') this.selection = 'swap'
     // Let the player take over a toggled crouch with a hold, then stand
     // on release.
     if (code === 'KeyX') this.crouched = !this.crouched
     if (holdCrouch.includes(code)) this.crouched = false
     this.held.add(code)
     this.pressed.add(code)
+  }
+  wheel() {
+    this.selection = 'swap'
   }
   up(code: string) {
     this.held.delete(code)
@@ -61,6 +74,7 @@ export class Input {
     this.dy += y
   }
   clear() {
+    this.selection = undefined
     this.held.clear()
     this.pressed.clear()
     this.crouched = false
@@ -78,10 +92,13 @@ export class Input {
       jump: pressed('Space'),
       crouch: this.crouched || holdCrouch.some(held),
       inspect: pressed('KeyV'),
+      pressed: pressed('Mouse0'),
+      select: this.selection,
       shoot: held('Mouse0') || pressed('Mouse0'),
       aim: held('Mouse2'),
       reload: pressed('KeyR'),
     }
+    this.selection = undefined
     this.pressed.clear()
     this.dx = this.dy = 0
     return c

@@ -44,11 +44,18 @@ void main(){
     f=exp(-abs(sqrt(r)-.631)*31.)*mask;
   } else if(shape<6.5) {
     f=mask*mask;
-  } else {
+  } else if(shape<7.5) {
     float h=texture2D(patina,p*.269+time*.371).b;
     float rad=sqrt(r);
     float spike=pow(abs(cos(atan(p.y,p.x)*3.)),12.);
     f=(mask*exp(-r*7.)+spike*mask*mask*1.35)*(.44+h);
+  } else {
+    // Radial jets and a hot turbulent core at the pistol's expansion ports.
+    float h=texture2D(patina,p*.812+vec2(time*.23,seed*.721)).r;
+    float angle=atan(p.y,p.x)+h*.18;
+    float jet=pow(abs(cos(angle*2.)),9.)+.52*pow(abs(sin(angle*3.)),18.);
+    float shapeMask=mask*mask*max(.0,jet+h*.76-.28);
+    f=(shapeMask*1.49+exp(-r*15.)*.88)*(.23+smoothstep(.31,.66,h));
   }
   gl_FragColor=vec4(tint.rgb*f*tint.w,a);
 }

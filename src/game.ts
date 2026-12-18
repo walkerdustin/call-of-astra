@@ -12,6 +12,7 @@ import { Stage } from './render.ts'
 import { introSeconds, opening } from './shared.ts'
 import { Sound } from './sound.ts'
 import { Weapon } from './weapon.ts'
+import { Pistol } from './pistol.ts'
 
 type Mode = 'home' | 'intro' | 'play' | 'report'
 const nextFrame = () => new Promise<number>(resolve => requestAnimationFrame(resolve))
@@ -22,6 +23,7 @@ export class Game {
   player: Player
   drill: Drill
   weapon: Weapon
+  pistol: Pistol
   fx: Effects
   director: Director
   menu: Menu
@@ -46,6 +48,7 @@ export class Game {
     stage: Stage,
     room: Model,
     kestrel: Model,
+    shrike: Model,
     vesper: Model,
     kit: Model,
     player: Player,
@@ -54,9 +57,11 @@ export class Game {
     this.stage = stage
     this.player = player
     this.sound = sound
-    this.fx = new Effects(stage, room, vesper)
+    this.fx = new Effects(stage, room, vesper, shrike)
+    this.fx.casings.touch = at => this.sound.brass(at)
     this.fx.wreckage.touch = at => this.sound.tumble(at)
     this.weapon = new Weapon(stage, kestrel)
+    this.pistol = new Pistol(stage, shrike)
     this.drill = new Drill(stage, room, vesper, (event, p) => sound.cue(event, this.drill.wave, p))
     this.director = new Director(stage, this.fx, player, this.weapon, this.drill, kit)
     this.player.event = event => sound.move(event)
@@ -75,6 +80,8 @@ export class Game {
     for (const t of [opening.iris + 0.27, opening.plant, opening.blast - 0.22, opening.blast + 0.11])
       stage.draw(director.frame(t - opening.iris))
     director.end()
+    this.viewModel(true).pose(stage, 0, this.player)
+    stage.draw(0)
     this.simulate(0.016, idle())
     stage.draw(0)
     await nextFrame()
@@ -96,6 +103,7 @@ export class Game {
     this.input.clear()
     this.menu.show(page)
     this.release()
+    this.viewModel(false)
     this.director.reset()
     this.panel.hidden = true
     this.sound.stop()
@@ -133,6 +141,7 @@ export class Game {
     this.previous = performance.now()
     this.cinematic = 0
     this.time = 0
+    this.viewModel(false)
     this.director.reset()
     if (action !== 'quick') {
       this.mode = 'intro'
@@ -162,6 +171,7 @@ export class Game {
   private pause() {
     if (this.menu.view) return
     this.input.clear()
+    this.player.releaseTrigger()
     this.hud.resetFps()
     this.sound.pause()
     this.lastPause = performance.now()
@@ -300,10 +310,16 @@ export class Game {
     window.addEventListener('resize', () => (this.pendingSize = true))
     window.addEventListener('keydown', e => this.key(e))
     window.addEventListener('keyup', e => this.input.up(e.code))
+    let wheelTime = -Infinity
     window.addEventListener(
       'wheel',
       e => {
-        if (e.ctrlKey && !this.menu.view && !this.replayFrom) e.preventDefault()
+        if (this.menu.view || this.replayFrom) return
+        e.preventDefault()
+        if (this.mode !== 'play' || !e.deltaY) return
+        // Treat consecutive trackpad or freewheel deltas as one gesture.
+        if (e.timeStamp - wheelTime > 167) this.input.wheel()
+        wheelTime = e.timeStamp
       },
       { passive: false },
     )
@@ -355,22 +371,29 @@ export class Game {
     this.input.clear()
     this.sound.stopDeck()
   }
+  private viewModel(pistol: boolean) {
+    this.pistol.mount.visible = pistol
+    this.weapon.mount.visible = !pistol
+    return pistol ? this.pistol : this.weapon
+  }
   private simulate(dt: number, control: Controls) {
-    const { player: p, drill, weapon, stage, fx } = this
+    const { player: p, drill, stage, fx } = this
     const { field, bob, sensitivity } = this.menu.options
     const t = (this.time += dt)
     if (drill.done) {
       this.finished += dt
       control = idle()
     }
-    p.tick(dt, control, sensitivity)
+    p.tick(dt, control, sensitivity, drill.done)
     p.camera(stage.camera, t, field, bob / 100)
     drill.tick(dt, t, stage.camera, p.moved)
     const hit = p.canFire && !drill.done ? drill.shoot(stage.camera, p) : null
     this.equip = clamp(this.equip + dt / 0.214)
-    weapon.pose(stage, t, p, ramp(0, 1, this.equip), bob / 100)
+    const view = this.viewModel(p.pistol)
+    view.pose(stage, t, p, ramp(0, 1, this.equip) * p.loadout.equipped, bob / 100)
     if (hit) {
-      fx.shot(t, weapon.tip, p.aim, hit)
+      fx.shot(t, view.tip, p.aim, hit, p.pistol)
+      if (p.pistol) fx.casings.eject(t, fx.intoRoom(this.pistol.port), stage.camera.quaternion, p.velocity)
       this.hud.shot(hit, t)
       this.sound.shot(hit, drill.stats.chain)
     }
@@ -382,7 +405,17 @@ export class Game {
     const steps = Math.max(1, Math.ceil(dt * 60 - 0.00001))
     for (let i = 0; i < steps; i++) {
       this.simulate(dt / steps, control)
-      if (!i && steps > 1) control = { ...control, dx: 0, dy: 0, jump: false, reload: false, inspect: false }
+      if (!i && steps > 1)
+        control = {
+          ...control,
+          dx: 0,
+          dy: 0,
+          jump: false,
+          reload: false,
+          inspect: false,
+          pressed: false,
+          select: undefined,
+        }
     }
     const { stage, fx, drill, time } = this
     fx.begin(time)

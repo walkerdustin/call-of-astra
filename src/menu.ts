@@ -45,6 +45,8 @@ const bindings = [
   ['Reload', 'R'],
   ['Jump', 'Space'],
   ['Inspect', 'V'],
+  ['Rifle / pistol', '1 / 2'],
+  ['Swap weapon', 'Q / Wheel'],
   ['Hide HUD', 'H'],
   ['Mute', 'M'],
   ['Fullscreen', 'F'],

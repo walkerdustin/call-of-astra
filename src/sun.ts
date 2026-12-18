@@ -7,9 +7,12 @@ export const movingLayer = 1
 const direction = new T.Vector3(...sun).normalize()
 const caster = new T.ShaderMaterial({
   vertexShader: `
+    #include <morphtarget_pars_vertex>
     attribute vec4 finish;
     void main(){
-      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      vec3 transformed=position;
+      #include <morphtarget_vertex>
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(transformed,1.);
       if(finish.y==6.||finish.y==8.||finish.y==15.)gl_Position=vec4(0.,0.,3.,1.);
     }`,
   fragmentShader: 'void main(){gl_FragColor=vec4(1.);}',

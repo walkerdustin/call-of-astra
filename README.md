@@ -6,16 +6,19 @@ A first-person drone trial in a sunlit hangar above the Swiss Alps. The 10-secon
 
 Open [Cold Start.html](release/Cold%20Start.html) in desktop Chrome. From File Explorer you can drag it onto a Chrome window. The entire game travels in that one file. It works offline and needs no install.
 
-Press **Enter** or choose **Deploy** to play. Choose **Play without intro** for repeat runs. Both request fullscreen and capture your mouse and movement keys. The clock starts on your first move, jump or shot. You can look around, aim and press **V** to inspect the Kestrel before starting the timer.
+Press **Enter** or choose **Deploy** to play. Choose **Play without intro** for repeat runs. Both request fullscreen and capture your mouse and movement keys. The clock starts on your first move, jump or shot. You can look around, switch weapons, aim and press **V** to inspect either weapon before starting the timer.
 
 Choose **Replay intro** or press **I** on the main menu or results screen to watch the opening on its own. It returns to the same menu and preserves your results. Press **P** to pause or **Space** to skip back to the menu.
 
-Clear three waves of 3, 4 and 5 Vesper drones. They strafe and fly in from overhead, and never shoot back. One hit on the bright red core or two hits elsewhere will drop a drone. Quick consecutive takedowns build a chain. A miss or a gap longer than 2.725 seconds breaks it. Finishing quickly and accurately adds points. The S grade starts at 3,075.
+Clear three waves of 3, 4 and 5 Vesper drones. They strafe and fly in from overhead, and never shoot back. A hit on the bright red core drops a drone with either weapon and earns a bonus. The Shrike can also take out the central housing in one shot. Hits on the rotors need a follow-up. Quick consecutive takedowns build a chain. A miss or a gap longer than 2.725 seconds breaks it. Finishing quickly and accurately adds points. The S grade starts at 3,075.
 
 | Action | Input |
 | --- | --- |
 | Move and look | WASD or arrow keys, mouse |
-| Aim and fire | Hold right mouse, click or hold left mouse |
+| Draw rifle or pistol | 1 for the Kestrel, 2 for the Shrike |
+| Swap weapons | Q or mouse wheel |
+| Aim | Hold right mouse |
+| Fire | Left click for a single shot, hold for automatic fire with the rifle |
 | Sprint | Hold Shift while moving forward |
 | Crouch and jump | Hold either Ctrl or C, tap X to toggle crouch, Space to jump |
 | Reload and inspect | R, V |
@@ -26,6 +29,14 @@ Clear three waves of 3, 4 and 5 Vesper drones. They strafe and fly in from overh
 | Skip the opening | Space or Enter |
 | Replay the opening from the main menu or results | I |
 | Play again on the results screen | Enter |
+
+### P-12 Shrike
+
+Press **2** to draw the 12-round semiautomatic pistol. Press **V** to turn it over and check the chamber. The orange front post sits between two pale dots on the rear sight. Put the orange dot on the target. Aiming takes 167 ms, and you can strafe faster while aiming with the Shrike than with the Kestrel.
+
+Sprint with **Shift + W** to carry the pistol high in one hand. Click as you come out of the sprint and the game keeps that first shot until the pistol comes level. Tap **R** for a quick magazine change. Fire the last round and the slide locks open until the operator seats a fresh magazine and releases it. Switching weapons preserves each magazine’s round count.
+
+### Display and controls
 
 The gray **FPS** counter in the top-right updates twice a second. The title screen caps rendering at about 30 FPS to reduce GPU usage. The opening and gameplay run at full speed.
 
@@ -41,11 +52,12 @@ The game targets desktop Chrome on Windows with hardware acceleration, WebGL 2 a
 
 - [25-second trailer in 4K](release/Cold%20Start%20-%20Trailer%204K.mp4) · [1080p copy](release/Cold%20Start%20-%20Trailer%201080p.mp4)
 - [10-second opening in 4K](release/Cold%20Start%20-%20Hook%204K.mp4) · [1080p copy](release/Cold%20Start%20-%20Hook%201080p.mp4) · [48 kHz, 24-bit stereo mix](release/Cold%20Start%20-%20Hook.wav)
-- [Complete 21.75-second trial at 1080p](release/Cold%20Start%20-%20Gameplay.mp4) · [Full-resolution PNG stills](release/Stills)
+- [22-second Shrike run at 1080p](release/Cold%20Start%20-%20Shrike.mp4) · [21.75-second Kestrel run at 1080p](release/Cold%20Start%20-%20Gameplay.mp4)
+- [P-12 Shrike in 4K](release/Stills/22%20-%20P-12%20Shrike%204K.png) · [Iron sights in 4K](release/Stills/23%20-%20Sight%20picture%204K.png) · [All stills](release/Stills)
 
 The movies use 60 fps H.264 video and stereo AAC audio. The opening is 600 frames. For the film export, the renderer samples the scene eight times per frame to accumulate subpixel detail and motion blur.
 
-The trailer continues directly from the opening through one uninterrupted 12.5-second run. Its HUD fades in after the inspection. A dedicated score accompanies the game sounds, and the final 2.5 seconds show the title. The separate gameplay recording shows another complete trial, including the results screen, with the regular HUD and in-game mix. Both runs use scripted controls, the actual simulation and real scoring. The movies are frame-by-frame exports. The playable build renders live.
+The trailer continues directly from the opening through one uninterrupted 12.5-second run. Its HUD fades in after the inspection. A dedicated score accompanies the game sounds, and the final 2.5 seconds show the title. The separate gameplay recordings show complete trials with the regular HUD, in-game mix and results screen. The Shrike run includes the chamber check, sprint, iron sights, hip fire and both reloads. All runs use scripted controls, the actual simulation and real scoring. The movies are frame-by-frame exports. The playable build renders live.
 
 ## Visual reference
 
@@ -68,6 +80,7 @@ Open the loopback address Vite prints. For a release, run `npm.cmd run build`. T
 - `npm.cmd run check:opening` samples the camera path at 120 Hz, checks the handoff and nine skips, and tests movement and shots around the threshold.
 - `npm.cmd run profile` measures batched render throughput on the local GPU, including forced readback. The report in `.work/renderer.json` excludes monitor presentation timing.
 - `npm.cmd run playtest -- --pictures` saves review frames in `.work/`.
+- `npm.cmd run check:pistol -- --pictures` uses Chrome mouse and keyboard events to switch weapons, check sight alignment, fire out of a sprint, interrupt a reload, empty a magazine and complete a pistol-only trial.
 - `npm.cmd run check:media` checks the exported video frames, cuts, duration and audio. Run `npm.cmd run check:playback` separately to play the files in headless Chrome and log the browser's dropped-frame counts in `.work/playback.json`.
 
 The browser checks use the installed Chrome, disposable profiles and muted system output for the test browser. They leave the desktop sound level alone.
@@ -85,8 +98,9 @@ npm.cmd run sound
 npm.cmd run build
 npm.cmd run film
 npm.cmd run reel
+npm.cmd run shrike
 npm.cmd run trailer
-npm.cmd run stills
+npm.cmd run stills -- --clean
 npm.cmd run check:media
 ```
 

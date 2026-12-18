@@ -93,7 +93,7 @@ def evaluate(label, size, opening=False, trailer=False):
             assert corr > 0.97
         print("  Mean luma change at handoff and title", changes[[OPENING - 1, TITLE - 1]].round(2))
     else:
-        assert len(decoded) == 1305
+        assert len(decoded) == (1320 if label == "Shrike" else 1305)
         assert np.min(luminance) > 10
         assert np.mean(changes[: 18 * FPS] > 0.01) > 0.995
         assert np.max(np.abs(sound[int(SAMPLES * 18) : int(SAMPLES * 20)])) > 0.2
@@ -110,6 +110,7 @@ if __name__ == "__main__":
     assert abs(hd - ultra).max() < 1
     if not args.opening_only:
         evaluate("Gameplay", (1920, 1080))
+        evaluate("Shrike", (1920, 1080))
         thd = evaluate("Trailer 1080p", (1920, 1080), trailer=True)
         tuhd = evaluate("Trailer 4K", (3840, 2160), trailer=True)
         assert np.array_equal(ultra, tuhd[:OPENING]), "Opening has changed"

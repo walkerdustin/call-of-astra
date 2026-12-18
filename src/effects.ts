@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { Billboards } from './billboards.ts'
+import { Casings } from './casings.ts'
 import { Fallout, fragmentCount } from './fallout.ts'
 import { Wreckage } from './wreckage.ts'
 import type { Stage } from './render.ts'
@@ -26,7 +27,7 @@ type Flake = {
   kind: 'spark' | 'chip' | 'plume' | 'fire' | 'ember'
 }
 type Blast = { p: T.Vector3; t: number; size: number }
-type Trace = { start: T.Vector3; end: T.Vector3; t: number; ads: number }
+type Trace = { start: T.Vector3; end: T.Vector3; t: number; ads: number; pistol: boolean }
 
 function debris(s: Stage) {
   const m = new T.ShaderMaterial({
@@ -195,7 +196,9 @@ export class Effects {
   private blasts: Blast[] = []
   private traces: Trace[] = []
   private lamps: { p: T.Vector3; c: T.Color; w: number; a: number }[]
-  constructor(s: Stage, room: Model, drone: Model) {
+  readonly casings: Casings
+  constructor(s: Stage, room: Model, drone: Model, pistol: Model) {
+    this.casings = new Casings(s, pistol.parts.brass)
     this.stage = s
     this.wreckage = new Wreckage(s, drone)
     this.chips = debris(s)
@@ -216,6 +219,7 @@ export class Effects {
   reset() {
     this.rng = random(12)
     this.wreckage.reset()
+    this.casings.reset()
     this.bits.length = this.blasts.length = this.traces.length = 0
     this.chips.count = this.marks.count = this.markIndex = 0
     this.batch.begin()
@@ -223,7 +227,7 @@ export class Effects {
     for (const c of this.stage.shared.impulseColor.value) c.setScalar(0)
     for (const p of this.stage.shared.pods.value) p.setScalar(100)
   }
-  pulse(t: number, tip: T.Vector3, ads: number, end: T.Vector3) {
+  intoRoom(tip: T.Vector3) {
     const s = this.stage,
       eye = s.camera.position
     // Convert the viewmodel position to the scene frustum, preserving its screen projection.
@@ -231,15 +235,26 @@ export class Effects {
     const ratio = Math.tan((s.camera.fov * Math.PI) / 360) / Math.tan((s.nearCamera.fov * Math.PI) / 360)
     tipView.x *= ratio
     tipView.y *= ratio
-    const start = tipView.applyQuaternion(s.camera.quaternion).add(eye)
-    this.traces.push({ start, end: end.clone(), t, ads })
+    return tipView.applyQuaternion(s.camera.quaternion).add(eye)
+  }
+  pulse(t: number, tip: T.Vector3, ads: number, end: T.Vector3, pistol = false) {
+    const s = this.stage
+    const start = this.intoRoom(tip)
+    this.traces.push({ start, end: end.clone(), t, ads, pistol })
     for (let i = 0; i < 2; i++) {
       const vv = w.set(this.rng() * 0.2, 0.494 + this.rng() * 0.6, -0.31).applyQuaternion(s.camera.quaternion)
-      this.seed(start, vv, t, 0.183 + this.rng() * 0.11, 0.12 + this.rng() * 0.114, 'plume')
+      this.seed(
+        start,
+        vv,
+        t,
+        (pistol ? 0.229 : 0.183) + this.rng() * 0.11,
+        (pistol ? 0.084 : 0.12) + this.rng() * 0.114,
+        'plume',
+      )
     }
   }
-  shot(t: number, tip: T.Vector3, ads: number, hit: Contact) {
-    this.pulse(t, tip, ads, hit.point)
+  shot(t: number, tip: T.Vector3, ads: number, hit: Contact, pistol = false) {
+    this.pulse(t, tip, ads, hit.point, pistol)
     const eye = this.stage.camera.position
     if (hit.drone) {
       if (hit.killed) this.explode(t, hit.drone.pod, hit.core ? 1.12 : 0.929)
@@ -387,6 +402,7 @@ export class Effects {
   finish(t: number) {
     const bill = this.batch
     this.wreckage.draw(t, bill)
+    this.casings.draw(t)
     let count = 0,
       last = 0
     for (const bit of this.bits) {
@@ -482,17 +498,20 @@ export class Effects {
     this.blasts.length = last
     last = 0
     for (const trace of this.traces) {
-      const { start, end, t: time, ads } = trace,
+      const { start, end, t: time, ads, pistol } = trace,
         age = t - time
       if (age > 0.077) continue
       this.traces[last++] = trace
       if (age < 0) continue
-      const f = 1 - ramp(0.006, 0.069, age)
+      const f = 1 - ramp(0.006, pistol ? 0.053 : 0.069, age)
       const dist = start.distanceTo(end)
       v.lerpVectors(start, end, clamp(0.104 / Math.max(0.25, dist)))
-      const width = (0.352 + Math.cos(time * 931) * 0.091) * (1 - ads * 0.3)
+      const width = (0.352 + Math.cos(time * 931) * 0.091) * (1 - ads * 0.3) * (pistol ? 0.72 : 1)
       bill.add(v, width * 1.55, width * 1.55, 0, 4.918, 1.546, 0.259, f)
-      bill.add(v, width, width, 7, 9.127, 3.688, 0.94, f, time * 47.75)
+      if (pistol) {
+        bill.add(v, width * 1.169, width * 0.879, 8, 11.353, 4.931, 1.421, f, time * 0.984)
+        bill.add(v, width * 0.811, width * 0.848, 4, 3.338, 1.473, 0.324, f, time * 0.534)
+      } else bill.add(v, width, width, 7, 9.127, 3.688, 0.94, f, time * 47.75)
       bill.add(v, width * 2.37, width * 0.163, 1, 3.199, 1.041, 0.126, f)
       w.lerpVectors(start, end, clamp(age / 0.039 + 0.072))
       q.lerpVectors(start, end, clamp(age / 0.039 + 0.552))

@@ -303,9 +303,9 @@ function glove(b) {
   }
 }
 
-function wrist(b) {
-  const end = xyz([-101, -171, -198]),
-    elbow = xyz([-377, -272, 73])
+export function wrist(b, origin = [-101, -171, -198], target = [-377, -272, 73], instrument = true) {
+  const end = xyz(origin),
+    elbow = xyz(target)
   const dir = elbow.clone().sub(end).normalize()
   const rot = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), dir)
   b.at(end.toArray(), rot, () => {
@@ -365,15 +365,16 @@ function wrist(b) {
       })
     for (let i = 0; i < 2; i++) b.torus(hide, [0, 0, 87 + i * 21], 57.53 + i * 4.227, 4.165, undefined, 40, 8)
     // Small field telemetry module on top of the wrist.
-    b.at([0, 45, 33], [-H, 0, 0.06], () => {
-      b.prism(watch, [0, 0, 0], contour(67, 49, 7), 16, 2.12)
-      b.prism(shell, [0, 0, 8], contour(62, 43, 6), 4, 1.19)
-      b.prism(rubberEdge, [0, 0, 11], contour(48, 36, 4), 2, 0.584)
-      b.plane(mat(0xffffff, 0.2, 0.1, K.telemetry, 0), [0, 0, 12.154], [43, 31.43])
-      b.box(emit(0xfe630f, 2), [-27, 0, 10.48], [2.671, 15, 1.592], 0.593)
-      for (const s of [-1, 1])
-        for (const t of [-1, 1]) b.tube(cuff, [26.42 * s, 14.81 * t, 10.721], 2.449, 1.211, [H, 0, 0], 7)
-    })
+    if (instrument)
+      b.at([0, 45, 33], [-H, 0, 0.06], () => {
+        b.prism(watch, [0, 0, 0], contour(67, 49, 7), 16, 2.12)
+        b.prism(shell, [0, 0, 8], contour(62, 43, 6), 4, 1.19)
+        b.prism(rubberEdge, [0, 0, 11], contour(48, 36, 4), 2, 0.584)
+        b.plane(mat(0xffffff, 0.2, 0.1, K.telemetry, 0), [0, 0, 12.154], [43, 31.43])
+        b.box(emit(0xfe630f, 2), [-27, 0, 10.48], [2.671, 15, 1.592], 0.593)
+        for (const s of [-1, 1])
+          for (const t of [-1, 1]) b.tube(cuff, [26.42 * s, 14.81 * t, 10.721], 2.449, 1.211, [H, 0, 0], 7)
+      })
     b.at([0, 0, 0], [0, 0, 1.343], () => {
       b.box(fabric, [0, 54.182, 147], [71.213, 24, 94.913], 11.34)
       b.box(palm, [0, 65.232, 147], [66.111, 14, 84.112], 6.53)

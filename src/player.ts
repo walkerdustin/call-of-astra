@@ -1,14 +1,31 @@
 import * as T from 'three'
 import { Spring, bell, clamp, damp, ease, mix } from './math.ts'
-import { bridge, capacity, room, type Block } from './shared.ts'
+import { bridge, room, type Block } from './shared.ts'
+import { handling, Loadout, pistolReload } from './loadout.ts'
 import { turnSpeed, type Controls } from './input.ts'
 
 const radius = 0.321
 export const reloadTime = 1.52
 export const inspectTime = 2.48
-export const interval = 0.092
+export const interval = handling.kestrel.interval
 export type PlayerEvent =
-  'step' | 'stride' | 'land' | 'up' | 'down' | 'swap' | 'seal' | 'ready' | 'inspect' | 'empty'
+  | 'step'
+  | 'stride'
+  | 'land'
+  | 'up'
+  | 'down'
+  | 'swap'
+  | 'seal'
+  | 'ready'
+  | 'inspect'
+  | 'empty'
+  | 'holster'
+  | 'draw'
+  | 'latch'
+  | 'grab'
+  | 'seat'
+  | 'release'
+  | 'check'
 
 /** Resolve the capsule against a block, including the rounded contact at corners. */
 export function separate(position: T.Vector3, b: Block) {
@@ -36,6 +53,10 @@ export class Player {
   aimT = 0
   private aimVelocity = 0
   sprint = 0
+  private carryTime = 0
+  get carry() {
+    return ease(this.carryTime)
+  }
   crouch = 0
   stride = 0
   walking = 0
@@ -54,8 +75,23 @@ export class Player {
   heel = new Spring(977, 17.42)
   kick = new Spring(1480, 26)
   twist = new Spring(1050, 18)
-  ammo = capacity
+  readonly loadout = new Loadout()
+  get ammo() {
+    return this.loadout.ammo
+  }
+  set ammo(value: number) {
+    this.loadout.ammo = value
+  }
+  get pistol() {
+    return this.loadout.pistol
+  }
+  get reloadTime() {
+    return this.pistol ? (this.emptyReload ? pistolReload.empty : pistolReload.tactical) : reloadTime
+  }
   reload = 0
+  emptyReload = false
+  shotAge = 1
+  recoilSide = 0
   inspect = 0
   private lowering = 0
   get inspectionWeight() {
@@ -75,18 +111,26 @@ export class Player {
     this.blocks = blocks.filter(b => (b.y ?? 0) < 1.9)
     this.position.set(0, 0, room.spawnZ)
   }
+  releaseTrigger() {
+    this.trigger = this.canFire = false
+    this.clicks = 0
+  }
   reset() {
     this.position.set(0, 0, room.spawnZ)
     this.velocity.setScalar(0)
     this.yaw = 0
     this.pitch = 0.042
     this.aim = this.aimT = this.sprint = this.crouch = this.stride = this.walking = this.lastStep = 0
+    this.carryTime = 0
     this.speed = this.swayX = this.swayY = this.strafe = this.climb = 0
     this.turnX = this.turnY = this.aimVelocity = this.lowering = 0
-    this.ammo = capacity
+    this.loadout.reset()
+    this.emptyReload = false
+    this.shotAge = 1
+    this.recoilSide = 0
     this.reload = this.inspect = this.cooldown = this.muzzle = this.spread = 0
-    this.trigger = this.aiming = this.canFire = this.moved = false
-    this.clicks = 0
+    this.aiming = this.moved = false
+    this.releaseTrigger()
     for (const spring of [
       this.yawImpulse,
       this.pitchImpulse,
@@ -98,7 +142,7 @@ export class Player {
     ])
       spring.reset()
   }
-  tick(dt: number, c: Controls, sensitivity?: number) {
+  tick(dt: number, c: Controls, sensitivity?: number, finished = false) {
     this.yawImpulse.update(dt)
     this.pitchImpulse.update(dt)
     this.kick.update(dt)
@@ -118,45 +162,31 @@ export class Player {
     this.swayY = damp(this.swayY, this.turnY, 51.2, dt)
     this.cooldown = this.cooldown > 0 ? this.cooldown - dt : 0
     this.muzzle = Math.max(0, this.muzzle - dt)
-    this.spread = damp(this.spread, 0, 6.32, dt)
-    this.clicks = c.shoot && !this.trigger ? 0.118 : Math.max(this.clicks - dt, 0)
+    this.shotAge = Math.min(1, this.shotAge + dt)
+    const changing = this.loadout.switching
+    if (this.loadout.tick(dt, c.select)) {
+      this.reload = this.inspect = this.cooldown = this.muzzle = this.spread = this.lowering = 0
+      this.aimT = this.aim = this.aimVelocity = 0
+      this.shotAge = 1
+      this.emptyReload = false
+      this.kick.reset()
+      this.twist.reset()
+      this.event('draw')
+    }
+    const switching = this.loadout.switching
+    if (!changing && switching) this.event('holster')
+    const gun = this.loadout.tuning
+    this.spread = damp(this.spread, 0, gun.spreadDecay, dt)
+    // A real down edge can occur between two frames which both sampled
+    // "held". Preserve that edge, including the first click out of a sprint.
+    this.clicks = c.pressed || (c.shoot && !this.trigger) ? 0.118 : Math.max(this.clicks - dt, 0)
     this.trigger = c.shoot
-    if (this.inspect) {
-      const interrupt = c.shoot || c.aim || c.reload || c.run || c.inspect
-      if (this.lowering || interrupt) {
-        // Keep the exact hand pose at the interruption and ease it back
-        // while the player transitions to the requested action.
-        this.lowering = clamp(this.lowering + dt / 0.123)
-        if (this.lowering === 1) this.inspect = this.lowering = 0
-      } else {
-        this.inspect += dt
-        if (this.inspect >= inspectTime) this.inspect = 0
-      }
-    } else if (c.inspect && !this.reload && !c.shoot && !c.aim && !c.run && !c.reload && this.ammo) {
-      this.inspect = 0.001
-      this.event('inspect')
-    }
-    if (!this.reload && ((c.reload && this.ammo < capacity) || (!this.ammo && this.cooldown <= 0))) {
-      this.reload = 0.0001
-    }
-    if (this.reload) {
-      const start = this.reload
-      this.reload += dt
-      const cross = (t: number) => start < t && this.reload >= t
-      if (cross(0.162)) this.event('swap')
-      if (cross(0.436)) this.event('empty')
-      if (cross(1.014)) {
-        this.ammo = capacity
-        this.event('seal')
-        this.impact.kick(0.249)
-      }
-      if (cross(1.226)) this.event('ready')
-      if (this.reload >= reloadTime) this.reload = 0
-    }
-    const aiming = c.aim && this.reload === 0
+    if (!switching && !finished) this.actions(dt, c)
+    const ready = !switching || (this.loadout.drawing && this.loadout.equipped > 0.45)
+    const aiming = c.aim && !this.reload && ready
     if (aiming !== this.aiming) this.event(aiming ? 'up' : 'down')
     this.aiming = aiming
-    const rate = aiming ? 1 / 0.224 : -1 / 0.181
+    const rate = !ready ? -1 / 0.116 : aiming ? 1 / gun.aimIn : -1 / gun.aimOut
     this.aimVelocity = this.aimT === 0 || this.aimT === 1 ? rate : damp(this.aimVelocity, rate, 48.68, dt)
     this.aimT = clamp(this.aimT + dt * this.aimVelocity)
     this.aim = ease(this.aimT)
@@ -169,22 +199,84 @@ export class Player {
       !this.clicks &&
       !this.reload &&
       this.cooldown < 0.006
-    this.sprint = damp(this.sprint, +sprinting, sprinting ? 11.2 : 18.9, dt)
+    const sprintRate = sprinting ? gun.sprintRise : gun.sprintDecay
+    this.sprint = damp(this.sprint, +sprinting, sprintRate, dt)
+    // The pistol makes a much wider swing than the rifle. Ease both ends
+    // of that arc without slowing the response of the feet or camera.
+    this.carryTime = clamp(this.carryTime + dt * (sprinting ? 1 / 0.181 : -1 / 0.118))
     this.crouch = damp(this.crouch, +c.crouch, 14.7, dt)
     this.move(dt, c)
     this.canFire =
-      (c.shoot || this.clicks > 0) &&
+      ((gun.automatic && c.shoot) || this.clicks > 0) &&
+      !switching &&
       this.ammo > 0 &&
       !this.reload &&
       this.cooldown <= 0 &&
-      this.sprint < 0.32 &&
+      (this.pistol ? this.carry < 0.085 : this.sprint < 0.32) &&
       this.inspectionWeight < 0.11
     this.moved = !!(c.shoot || c.ahead || c.side || c.jump)
+  }
+  private actions(dt: number, c: Controls) {
+    if (this.inspect) {
+      const interrupt = c.shoot || c.aim || c.reload || c.run || c.inspect
+      if (this.lowering || interrupt) {
+        // Keep the exact hand pose at the interruption and ease it back
+        // while the player transitions to the requested action.
+        this.lowering = clamp(this.lowering + dt / 0.123)
+        if (this.lowering === 1) this.inspect = this.lowering = 0
+      } else {
+        const last = this.inspect
+        this.inspect += dt
+        if (this.pistol && last < 0.861 && this.inspect >= 0.861) this.event('check')
+        if (this.inspect >= inspectTime) this.inspect = 0
+      }
+    } else if (c.inspect && !this.reload && !c.shoot && !c.aim && !c.run && !c.reload && this.ammo) {
+      this.inspect = 0.001
+      this.event('inspect')
+    }
+    if (
+      !this.reload &&
+      ((c.reload && this.ammo < this.loadout.capacity) || (!this.ammo && this.cooldown <= 0))
+    ) {
+      this.emptyReload = this.ammo === 0
+      this.reload = 0.0001
+    }
+    if (!this.reload) return
+    const start = this.reload
+    this.reload += dt
+    const cross = (t: number) => start < t && this.reload >= t
+    if (this.pistol) {
+      if (cross(pistolReload.latch)) this.event('latch')
+      if (cross(pistolReload.draw)) this.event('grab')
+      if (cross(pistolReload.seat)) {
+        this.ammo = this.loadout.capacity
+        this.event('seat')
+        this.impact.kick(0.319)
+      }
+      if (this.emptyReload && cross(pistolReload.release)) {
+        this.event('release')
+        this.impact.kick(-0.233)
+      }
+    } else {
+      if (cross(0.162)) this.event('swap')
+      if (cross(0.436)) this.event('empty')
+      if (cross(1.014)) {
+        this.ammo = this.loadout.capacity
+        this.event('seal')
+        this.impact.kick(0.249)
+      }
+      if (cross(1.226)) this.event('ready')
+    }
+    if (this.reload >= this.reloadTime) {
+      this.reload = 0
+      this.emptyReload = false
+    }
   }
   private move(dt: number, c: Controls) {
     const cos = Math.cos(this.yaw),
       sin = Math.sin(this.yaw)
-    const speed = mix(4.14 + this.sprint * 2.7, 2.38, this.aim) * (1 - this.crouch * 0.51)
+    const speed =
+      mix(4.14 + this.sprint * 2.7, this.loadout.tuning.aimedSpeed, this.aim) * (1 - this.crouch * 0.51)
     const scale = speed / Math.max(1, Math.hypot(c.ahead, c.side))
     const vx = (cos * c.side - sin * c.ahead) * scale,
       vz = (-sin * c.side - cos * c.ahead) * scale
@@ -236,10 +328,18 @@ export class Player {
   }
   fire(side: number) {
     this.ammo--
-    this.cooldown = interval + this.cooldown
+    this.cooldown += this.loadout.tuning.interval
+    this.shotAge = 0
+    this.recoilSide = side
     this.clicks = 0
     this.canFire = false
     this.muzzle = 0.093
+    if (this.pistol) {
+      this.spread = clamp(this.spread + 0.697)
+      this.pitchImpulse.kick(1.29 - this.aim * 0.394)
+      this.yawImpulse.kick(side * 0.422)
+      return
+    }
     this.spread = clamp(this.spread + 0.442)
     this.kick.kick(1.78 - this.aim * 0.855)
     this.twist.kick(1.176 * side)
@@ -263,7 +363,7 @@ export class Player {
       'YXZ',
     )
     const focus = ease(clamp((this.aimT - 0.028) / 0.972))
-    const fov = mix(field + this.sprint * 4.113, field * 0.667, focus)
+    const fov = mix(field + this.sprint * 4.113, field * this.loadout.tuning.aimedFov, focus)
     if (Math.abs(camera.fov - fov) > 0.0001) {
       camera.fov = fov
       camera.updateProjectionMatrix()

@@ -3,7 +3,6 @@ import { targetCount } from './drill.ts'
 import { clamp, ramp } from './math.ts'
 import { clock, el, two } from './menu.ts'
 import type { Player } from './player.ts'
-import { reloadTime } from './player.ts'
 import { bridge, gate, room, rounds, type Block } from './shared.ts'
 
 const white = '#f7fbfa'
@@ -265,12 +264,37 @@ export class HUD {
     }
     g.restore()
   }
+  private sidearm(p: Player, done: boolean) {
+    const g = this.g
+    const low = p.ammo <= 3 && !done
+    g.save()
+    g.globalAlpha *= p.loadout.equipped
+    g.translate(this.width - 45, 786)
+    this.shape([-187, 0, 0, 0, 0, 70, -177, 70, -187, 60], smoke)
+    this.rect(-3, 0, 3, 70, orange)
+    this.text('SHRIKE', -169, 30, 30, white, 'Teko')
+    this.text(
+      p.reload ? 'RELOADING' : low ? 'R  RELOAD' : 'SEMI',
+      -169,
+      45,
+      12,
+      low || p.reload ? orange : pale,
+      'Plex',
+    )
+    if (p.reload) this.rect(-170, 67, (167 * p.reload) / p.reloadTime, 3, orange)
+    this.text(two(p.ammo), -17, 47, 54, low ? orange : white, 'Teko', 'right')
+    for (let i = 0; i < p.loadout.capacity; i++) {
+      const x = -169 + i * 12.52 + Math.floor(i / 3) * 2.4
+      this.shape([x, 59, x + 3, 53, x + 13, 53, x + 10, 59], i >= p.ammo ? line : low ? orange : white)
+    }
+    g.restore()
+  }
   private cross(p: Player, time: number) {
     const g = this.g
     g.save()
     g.translate(this.width / 2, 450)
     if (!p.reload && !p.inspect && p.sprint < 0.83 && p.aim < 0.974) {
-      const opacity = (1 - ramp(0.14, 0.964, p.aim)) * (1 - p.sprint)
+      const opacity = (1 - ramp(0.14, 0.964, p.aim)) * (1 - p.sprint) * p.loadout.equipped
       const gap = 11 + p.spread * 15 + p.walking * 4
       g.save()
       g.globalAlpha *= opacity
@@ -315,17 +339,17 @@ export class HUD {
       this.text(label.body, 123, offset - 3, 16, label.core ? '#ffc078' : white)
       g.restore()
     }
-    if (p.reload || p.ammo <= 8) {
+    if (!p.pistol && !p.loadout.switching && (p.reload || p.ammo <= p.loadout.capacity / 4)) {
       g.save()
       g.translate(0, 97)
       this.rect(-58, -20, 116, 32, fills.soft)
       this.text(p.reload ? 'RELOADING' : '[R] RELOAD', 0, 2, 17, white, 'Barlow', 'center')
-      this.rect(-58, 12, 116 * (p.reload ? p.reload / reloadTime : 1), 3, orange)
+      this.rect(-58, 12, 116 * (p.reload ? p.reload / p.reloadTime : 1), 3, orange)
       g.restore()
     }
     g.restore()
   }
-  private message(drill: Drill, time: number, ctrl: boolean) {
+  private message(drill: Drill, time: number, ctrl: boolean, pistol: boolean) {
     const g = this.g
     const between = drill.intermission > 0 || drill.done
     if (between || (drill.wave > 0 && drill.waveAge < 1.17)) {
@@ -355,10 +379,11 @@ export class HUD {
       ['WASD', 'MOVE', 57, 128],
       [ctrl ? 'CTRL' : 'C/X', 'CROUCH', 47, 133],
       ['RMB', 'AIM', 47, 108],
-      ['LMB', 'FIRE', 47, 89],
+      ['LMB', 'FIRE', 47, 110],
+      [pistol ? '1' : '2', pistol ? 'RIFLE' : 'PISTOL', 25, 82],
     ] as const
-    this.shape([-247, -22, 247, -22, 247, 14, 239, 22, -247, 22], fills.soft)
-    let x = -229
+    this.shape([-299, -22, 299, -22, 299, 14, 291, 22, -299, 22], fills.soft)
+    let x = -281
     for (const [keys, action, w, advance] of hints) {
       g.strokeStyle = pale
       g.lineWidth = 1
@@ -378,7 +403,8 @@ export class HUD {
     g.globalAlpha = clamp(ramp(0, 0.348, time - this.start), 0.027, 1)
     this.radar(p, drill, time)
     this.panel(drill, p.crouch)
-    this.message(drill, time, ctrl)
+    this.message(drill, time, ctrl, p.pistol)
+    if (p.pistol) this.sidearm(p, drill.done)
     this.cross(p, time)
     g.restore()
   }
