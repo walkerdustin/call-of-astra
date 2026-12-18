@@ -9,6 +9,7 @@ import { PlayKeyboard, holdKeys, movementKeys } from './keyboard.ts'
 import { clamp, damp, mix, ramp } from './math.ts'
 import { Menu, el, enterFullscreen, notice } from './menu.ts'
 import { TouchControls } from './touch.ts'
+import { GpuTimer, Quality, touchTop } from './quality.ts'
 import { Player } from './player.ts'
 import { Stage } from './render.ts'
 import { introSeconds, opening } from './shared.ts'
@@ -48,6 +49,9 @@ export class Game {
   private captureTicket = 0
   private equip = 0
   private motion = { x: 0, y: 0, dx: 0, dy: 0 }
+  quality = new Quality(touchDevice ? touchTop : undefined)
+  // Phone GPUs render in tiles and time them unreliably. Desktop only.
+  private gpu: GpuTimer | null
   private panel = el('hud') as HTMLCanvasElement
   constructor(
     stage: Stage,
@@ -72,7 +76,7 @@ export class Game {
     this.player.event = event => sound.move(event)
     this.hud = new HUD(this.panel, room.meta.blocks)
     this.menu = new Menu(id => {
-      if (!id || id === 'scale' || id === 'reflection') this.pendingSize = true
+      if (!id || id === 'scale' || id === 'reflection' || id === 'adaptive') this.pendingSize = true
       this.mix()
     })
     this.touch = touchDevice
@@ -83,6 +87,7 @@ export class Game {
           },
         })
       : null
+    this.gpu = touchDevice ? null : new GpuTimer(stage.renderer.getContext() as WebGL2RenderingContext)
     this.resize()
   }
   async prepare(manual: boolean) {
@@ -97,6 +102,7 @@ export class Game {
     stage.draw(0)
     this.simulate(0.016, idle())
     stage.draw(0)
+    if (!manual) this.calibrate()
     await nextFrame()
     this.lobby()
     this.poster(0)
@@ -126,10 +132,30 @@ export class Game {
     const { volume, music, announcements, muted } = this.menu.options
     this.sound.settings(volume / 100, music / 100, announcements, muted)
   }
+  /** Time a few gameplay frames at the top quality step and start from the
+   * step that should hold 60 fps. The live controller refines it in play. */
+  private calibrate() {
+    const { stage, quality } = this
+    const gl = stage.renderer.getContext()
+    const pixel = new Uint8Array(4)
+    const flush = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+    quality.index = quality.top
+    this.resize()
+    stage.draw(0)
+    flush()
+    const start = performance.now()
+    for (let i = 0; i < 4; i++) stage.draw(0)
+    flush()
+    quality.calibrate((performance.now() - start) / 4)
+    this.resize()
+  }
   private resize() {
     const o = this.menu.options
-    this.stage.reflection = o.reflection
-    this.stage.resize(o.scale / 100)
+    const level = this.quality.level
+    this.menu.live(level.scale, level.reflection)
+    this.stage.reflection = o.adaptive ? level.reflection : o.reflection
+    this.stage.resize(o.adaptive ? level.scale : o.scale / 100)
+    this.quality.reset()
     this.hud.resize()
     this.pendingSize = false
   }
@@ -183,6 +209,7 @@ export class Game {
   }
   private pause() {
     if (this.menu.view) return
+    this.quality.reset()
     this.input.clear()
     this.player.releaseTrigger()
     this.hud.resetFps()
@@ -479,11 +506,20 @@ export class Game {
     this.hud.draw(this.player, this.drill, this.time, this.keyboard.locked)
     if (this.finished > 1.386) this.end()
   }
+  /** Feed one displayed frame to the quality controller. Steps up only in
+   * play, so the opening never sharpens partway through a shot. */
+  private adapt(now: number, interval: number) {
+    this.gpu?.end()
+    if (this.quality.observe(now, interval, this.gpu?.read(), this.mode === 'play')) this.pendingSize = true
+  }
   frame = (now: number) => {
     const dt = Math.max(0, (now - this.previous) * 0.001)
     this.previous = now
     const resized = this.pendingSize
     if (resized && innerWidth && innerHeight) this.resize()
+    const measuring =
+      this.menu.options.adaptive && !this.menu.view && (this.mode === 'intro' || this.mode === 'play')
+    if (measuring) this.gpu?.begin()
     if (this.mode === 'home') {
       // An idle title/menu shouldn't drive the GPU at the display's peak rate.
       if (resized || now - this.lastMenuFrame >= 32.2) {
@@ -503,6 +539,7 @@ export class Game {
     } else if (this.mode === 'play') {
       this.play(Math.min(dt, 0.164), this.input.sample())
     }
+    if (measuring) this.adapt(now, dt * 1000)
     if (!this.menu.view) this.hud.countFrame(now)
     this.touch?.show(this.menu.view || this.mode === 'home' || this.mode === 'report' ? 'off' : this.mode)
     requestAnimationFrame(this.frame)

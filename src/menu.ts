@@ -16,6 +16,9 @@ const defaults = {
   sensitivity: defaultSensitivity,
   field: 63,
   bob: 100,
+  // The game picks resolution and reflections to hold about 60 fps. The two
+  // manual values below apply when the player switches this off.
+  adaptive: true,
   scale: touchDevice ? 100 : 120,
   reflection: !touchDevice,
   volume: 78,
@@ -29,7 +32,8 @@ const fields: [Option, string, number?, number?, number?, string?][] = [
   ['sensitivity', touchDevice ? 'Look sensitivity' : 'Mouse sensitivity', 0.1, 10, 0.01, '×'],
   ['field', 'Vertical field of view', 50, 85, 1, '°'],
   ['bob', 'Walk motion', 0, 125, 5, '%'],
-  ['scale', 'Render resolution', 60, 150, 5, '%'],
+  ['adaptive', 'Adaptive quality'],
+  ['scale', 'Render resolution', 50, 150, 5, '%'],
   ['reflection', 'Floor reflections'],
   ['volume', 'Master volume', 0, 100, 1, '%'],
   ['music', 'Music in play', 0, 100, 1, '%'],
@@ -143,6 +147,8 @@ export class Menu {
   private parent: Base = 'home'
   private high = Number(read(bestKey)) || 0
   private refresh: (() => void)[] = []
+  // The adaptive controller's current choice, shown while it is in charge.
+  private auto = { scale: 100, reflection: false }
   private change: (option?: Option) => void
   constructor(change: (option?: Option) => void) {
     this.change = change
@@ -163,18 +169,23 @@ export class Menu {
         row.append(output)
       }
       const sync = () => {
+        const live = this.options.adaptive && (id === 'scale' || id === 'reflection')
+        const value = live ? this.auto[id as 'scale' | 'reflection'] : this.options[id]
         if (range) {
-          const n = this.options[id] as number
+          const n = value as number
           input.value = String(n)
-          output.textContent = (step! < 1 ? n.toFixed(2).replace(/0$/, '') : String(n)) + suffix
-        } else input.checked = !!this.options[id]
+          output.textContent =
+            (live ? 'Auto ' : '') + (step! < 1 ? n.toFixed(2).replace(/0$/, '') : String(n)) + suffix
+        } else input.checked = !!value
       }
       sync()
       this.refresh.push(sync)
       input.addEventListener('input', () => {
         Object.assign(this.options, { [id]: range ? input.valueAsNumber : input.checked })
         if (id === 'volume') this.options.muted = false
-        sync()
+        // Taking either graphics control hands it back to the player.
+        if (id === 'scale' || id === 'reflection') this.options.adaptive = false
+        this.refresh.forEach(update => update())
         this.changed(id)
       })
       el('fields').append(row)
@@ -203,6 +214,11 @@ export class Menu {
       .forEach(button => (button.onclick = () => this.back()))
     document.addEventListener('fullscreenchange', () => this.icons())
     this.icons()
+  }
+  /** Show the adaptive controller's choice in the settings. */
+  live(scale: number, reflection: boolean) {
+    this.auto = { scale: Math.round(scale * 100), reflection }
+    if (this.options.adaptive) this.refresh.forEach(sync => sync())
   }
   private icons() {
     const muted = this.options.muted || this.options.volume === 0

@@ -551,7 +551,8 @@ body.watching:has(#overlay[hidden]) {
   text-align: right;
   font: var(--mono);
   font-size: 0.899rem;
-  min-width: 3.549rem;
+  /* Wide enough for an adaptive readout such as AUTO 120%. */
+  min-width: 5.6rem;
   color: #ff8b45;
 }
 input[type='range'] {

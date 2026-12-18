@@ -54,7 +54,7 @@ Phones and tablets get touch controls automatically. Add `?touch` to the address
 
 Looking slows slightly while the view crosses a live drone, so a thumb can settle on a small target. It never pulls the view. **Look sensitivity** in **Settings** scales the swipe speed. The score panel and the Shrike's magazine move to the top of the screen to stay clear of your thumbs.
 
-Touch devices start with a lighter preset: 100% render resolution, no floor reflections and a render target capped at about one million pixels. The Deploy button requests fullscreen and a landscape lock where the browser allows them. iPhone Safari allows neither, so play continues inside the browser UI there. The automated phone test emulates an 844 × 390 touch screen in desktop Chrome. Real phone GPUs haven't been measured yet, so if the frame rate is low, reduce **Render resolution**.
+On touch devices, adaptive quality tops out at 100% render resolution with floor reflections, and the render target is capped at about one million pixels. The Deploy button requests fullscreen and a landscape lock where the browser allows them. iPhone Safari allows neither, so play continues inside the browser UI there. The automated phone test emulates an 844 × 390 touch screen in desktop Chrome. Real phone GPUs haven't been measured yet.
 
 ### Display and controls
 
@@ -66,7 +66,18 @@ Hold **Ctrl** with WASD to crouch. The game uses [Chrome’s Keyboard Lock API](
 
 Chrome can release the mouse when you change windows or exit fullscreen. Resume from the pause screen or click the view to recapture. Your preferences and best score stay in Chrome's local storage when available.
 
-The game targets desktop Chrome on Windows with hardware acceleration, WebGL 2 and floating-point color buffers. At 1080p the default 120% render resolution draws at 2304 × 1296. For more headroom on a large display, reduce **Render resolution** in **Settings** or switch off **Floor reflections**. Mouse sensitivity, vertical field of view, walk motion, music, master volume and announcements are adjustable.
+The game targets desktop Chrome on Windows with hardware acceleration, WebGL 2 and floating-point color buffers. At 1080p, 120% render resolution draws at 2304 × 1296.
+
+### Adaptive quality
+
+**Adaptive quality** is on by default. It adjusts render resolution and floor reflections to hold at least about 60 FPS, then climbs back when there's headroom. It moves along nine steps, from 120% with reflections down to 50%. Reflections switch off at 100%, before the resolution drops further. While it's on, **Settings** shows the current choice, such as **Auto 120%**. Moving the resolution slider or the reflections checkbox switches to manual, and ticking **Adaptive quality** hands control back.
+
+- **Starting step:** while loading, the game times a few gameplay frames at full quality and starts from the highest step expected to hold 60 FPS. On the GTX 1070 that's the top step.
+- **Desktop:** GPU timer queries measure each frame's GPU time. Quality drops when the GPU needs more than about 14 ms per frame. It rises one step at a time, at most every 2.5 seconds, when the next step should still fit in 12 ms. If frames are slow while the GPU is idle, the CPU is the limit, so the picture stays as it is.
+- **Phones and machines without GPU timers:** the controller reads frame intervals instead. A one-second window below about 55 FPS steps down. On a high-refresh screen, short intervals show headroom directly. On a 60 Hz screen, vsync hides headroom, so the controller occasionally tries one step higher. If that step drops frames, it returns and waits longer before trying again. If two steps down in a row don't speed up frames, resolution isn't the limit. The controller restores the earlier step and holds it for a minute, then longer each time.
+- **Opening:** quality can drop during the opening but only rises in play, so the cinematic never sharpens partway through a shot.
+
+The film and trailer exports set their own resolution and aren't affected. Mouse sensitivity, vertical field of view, walk motion, music, master volume and announcements are adjustable.
 
 ## Trailer and gameplay
 

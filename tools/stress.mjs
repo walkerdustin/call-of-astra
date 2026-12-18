@@ -32,7 +32,7 @@ await inChrome(
     await after(page, 210)
     assert.deepEqual(
       await get(() => [game.menu.options.field, game.menu.options.scale, game.stage.reflection]),
-      [85, 60, false],
+      [85, 50, false],
     )
     for (const [width, height] of [
       [1280, 720],
@@ -138,7 +138,7 @@ await inChrome(
       await wait(() => document.body.classList.contains('loaded'), 15000)
       assert.deepEqual(
         await get(() => [game.menu.options.field, game.menu.options.scale, game.stage.reflection]),
-        [85, 60, false],
+        [85, 50, false],
       )
       assert.equal(await get(() => game.menu.options.sensitivity), expected)
       assert.equal(await page.locator('#set-sensitivity + output').textContent(), expected.toFixed(1) + '×')
