@@ -8,7 +8,7 @@ import { resolve } from 'node:path'
 
 export async function inChrome(
   fn,
-  { width = 1920, height = 1080, mode = 'qa', local, production = false, plugins = [] } = {},
+  { width = 1920, height = 1080, mode = 'qa', local, production = false, plugins = [], phone = false } = {},
 ) {
   await mkdir('.work', { recursive: true })
   let url, server, browser
@@ -41,7 +41,12 @@ export async function inChrome(
         '--disable-renderer-backgrounding',
       ],
     })
-    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 })
+    // A phone profile emulates a dense touch screen with mobile viewport rules.
+    const page = await browser.newPage(
+      phone
+        ? { viewport: { width, height }, deviceScaleFactor: 3, hasTouch: true, isMobile: true }
+        : { viewport: { width, height }, deviceScaleFactor: 1 },
+    )
     // On Windows a headless window granted raw mouse input can receive physical
     // deltas from outside the test. Exercise Chrome's standard pointer lock path
     // in the automated profile only. The game still handles the lock and events.

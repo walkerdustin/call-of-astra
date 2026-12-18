@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0b1014" />
     <meta name="description" content="A timed first-person drone trial at Astra's alpine flight deck." />
     <link rel="icon" href="/mark.svg" type="image/svg+xml" />
@@ -84,11 +84,78 @@
         <symbol id="back" viewBox="0 0 24 24">
           <path fill="currentColor" d="M14 4H19L11 12 19 20H14L6 12Z" />
         </symbol>
+        <symbol id="t-round" viewBox="0 0 24 24">
+          <path fill="currentColor" d="M10 7Q12 1 14 7V20H10Z" />
+          <path fill="currentColor" opacity=".55" d="M9 21H15V23H9Z" />
+        </symbol>
+        <symbol id="t-sight" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2" />
+          <path fill="currentColor" d="M11 1H13V7H11ZM11 17H13V23H11ZM1 11H7V13H1ZM17 11H23V13H17Z" />
+          <circle cx="12" cy="12" r="1.6" fill="currentColor" />
+        </symbol>
+        <symbol id="t-jump" viewBox="0 0 24 24">
+          <path fill="currentColor" d="M12 3 21 12H16L12 8 8 12H3ZM12 11 21 20H16L12 16 8 20H3Z" />
+        </symbol>
+        <symbol id="t-crouch" viewBox="0 0 24 24">
+          <path fill="currentColor" d="M12 21 21 12H16L12 16 8 12H3ZM12 13 21 4H16L12 8 8 4H3Z" />
+        </symbol>
+        <symbol id="t-reload" viewBox="0 0 24 24">
+          <path fill="none" stroke="currentColor" stroke-width="2.4" d="M19.5 9A8 8 0 1 0 20 14" />
+          <path fill="currentColor" d="M22 3V11H14Z" />
+        </symbol>
+        <symbol id="t-swap" viewBox="0 0 24 24">
+          <path fill="currentColor" d="M3 7H16V3L22 8.5 16 14V10H3ZM21 17H8V21L2 15.5 8 10V14H21Z" />
+        </symbol>
+        <symbol id="t-inspect" viewBox="0 0 24 24">
+          <path fill="none" stroke="currentColor" stroke-width="2" d="M1.5 12Q12 2 22.5 12 12 22 1.5 12Z" />
+          <circle cx="12" cy="12" r="3.6" fill="currentColor" />
+        </symbol>
+        <symbol id="t-pause" viewBox="0 0 24 24">
+          <path fill="currentColor" d="M6 4H10V20H6ZM14 4H18V20H14Z" />
+        </symbol>
       </defs>
     </svg>
 
     <canvas id="view" aria-label="Flight deck 07"></canvas>
     <canvas id="hud" aria-hidden="true" hidden></canvas>
+
+    <div id="touch" hidden>
+      <div id="stick"><i class="knob"></i><b>Sprint</b></div>
+      <button data-act="pause" class="corner" aria-label="Pause">
+        <svg><use href="#t-pause" /></svg>
+      </button>
+      <button data-act="skip" class="corner" aria-label="Skip intro">
+        Skip <svg><use href="#double" /></svg>
+      </button>
+      <button data-act="fire" class="pad" aria-label="Fire">
+        <svg><use href="#t-round" /></svg>
+      </button>
+      <button data-act="aim" class="pad" aria-label="Aim">
+        <svg><use href="#t-sight" /></svg>
+      </button>
+      <button data-act="jump" class="pad" aria-label="Jump">
+        <svg><use href="#t-jump" /></svg>
+      </button>
+      <button data-act="crouch" class="pad" aria-label="Crouch">
+        <svg><use href="#t-crouch" /></svg>
+      </button>
+      <button data-act="reload" class="pad" aria-label="Reload">
+        <svg><use href="#t-reload" /></svg>
+      </button>
+      <button data-act="inspect" class="pad" aria-label="Inspect">
+        <svg><use href="#t-inspect" /></svg>
+      </button>
+      <button data-act="swap" class="chip" aria-label="Switch weapon">
+        <svg><use href="#t-swap" /></svg><span>Pistol</span>
+      </button>
+    </div>
+    <div id="rotate" aria-live="polite">
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <rect x="15" y="6" width="18" height="32" rx="3" fill="none" stroke="currentColor" stroke-width="2.5" />
+        <path fill="none" stroke="#ff6d23" stroke-width="2.5" d="M10 40Q4 30 10 22M10 22 6 26M10 22 13 26" />
+      </svg>
+      Rotate to play
+    </div>
 
     <div id="loader">
       <svg aria-label="Astra" class="brand"><use href="#brand" /></svg>
@@ -192,7 +259,7 @@
         </div>
       </div>
       <div id="controls" class="page" hidden>
-        <div class="eyebrow"><i></i> Keyboard &amp; mouse</div>
+        <div class="eyebrow"><i></i> <span id="input-kind">Keyboard &amp; mouse</span></div>
         <h2>Controls</h2>
         <div id="bindings"></div>
         <div class="actions">

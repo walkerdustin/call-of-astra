@@ -5,6 +5,7 @@ import { Game } from './game.ts'
 import { el } from './menu.ts'
 import { Sound } from './sound.ts'
 import { Player } from './player.ts'
+import { touchDevice } from './input.ts'
 
 function failed(reason: unknown) {
   el('loader').hidden = false
@@ -16,6 +17,7 @@ function failed(reason: unknown) {
 }
 
 async function boot() {
+  if (touchDevice) document.documentElement.classList.add('touch')
   const view = el('view') as HTMLCanvasElement
   const bar = el('progress')
   const status = el('status')

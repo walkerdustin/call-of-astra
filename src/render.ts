@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { touchDevice } from './input.ts'
 import { gate, hinges, sun } from './shared.ts'
 import { castMoving, SunMap } from './sun.ts'
 import { Telemetry } from './telemetry.ts'
@@ -207,7 +208,9 @@ export class Stage {
     this.camera.aspect = this.nearCamera.aspect = w / h
     this.camera.updateProjectionMatrix()
     this.nearCamera.updateProjectionMatrix()
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, Math.sqrt(2950000 / (w * h))) * scale)
+    // Phones have dense screens and a fraction of a desktop GPU's fill rate.
+    const budget = touchDevice ? 1050000 : 2950000
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, Math.sqrt(budget / (w * h))) * scale)
     this.renderer.setSize(w, h, false)
     this.renderer.getDrawingBufferSize(this.size)
     this.shared.screenHeight.value = this.size.y

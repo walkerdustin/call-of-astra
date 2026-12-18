@@ -12,29 +12,49 @@ Choose **Replay intro** or press **I** on the main menu or results screen to wat
 
 Clear three waves of 3, 4 and 5 Vesper drones. They strafe and fly in from overhead, and never shoot back. A hit on the bright red core drops a drone with either weapon and earns a bonus. The Shrike can also take out the central housing in one shot. Hits on the rotors need a follow-up. Quick consecutive takedowns build a chain. A miss or a gap longer than 2.725 seconds breaks it. Finishing quickly and accurately adds points. The S grade starts at 3,075.
 
-| Action | Input |
-| --- | --- |
-| Move and look | WASD or arrow keys, mouse |
-| Draw rifle or pistol | 1 for the Kestrel, 2 for the Shrike |
-| Swap weapons | Q or mouse wheel |
-| Aim | Hold right mouse |
-| Fire | Left click for a single shot, hold for automatic fire with the rifle |
-| Sprint | Hold Shift while moving forward |
-| Crouch and jump | Hold either Ctrl or C, tap X to toggle crouch, Space to jump |
-| Reload and inspect | R, V |
-| Hide or show the HUD and FPS counter | H |
-| Pause and resume | P or Esc |
-| Toggle fullscreen and audio | F, M |
-| Show controls in a menu | K |
-| Skip the opening | Space or Enter |
-| Replay the opening from the main menu or results | I |
-| Play again on the results screen | Enter |
+| Action                                           | Input                                                                |
+| ------------------------------------------------ | -------------------------------------------------------------------- |
+| Move and look                                    | WASD or arrow keys, mouse                                            |
+| Draw rifle or pistol                             | 1 for the Kestrel, 2 for the Shrike                                  |
+| Swap weapons                                     | Q or mouse wheel                                                     |
+| Aim                                              | Hold right mouse                                                     |
+| Fire                                             | Left click for a single shot, hold for automatic fire with the rifle |
+| Sprint                                           | Hold Shift while moving forward                                      |
+| Crouch and jump                                  | Hold either Ctrl or C, tap X to toggle crouch, Space to jump         |
+| Reload and inspect                               | R, V                                                                 |
+| Hide or show the HUD and FPS counter             | H                                                                    |
+| Pause and resume                                 | P or Esc                                                             |
+| Toggle fullscreen and audio                      | F, M                                                                 |
+| Show controls in a menu                          | K                                                                    |
+| Skip the opening                                 | Space or Enter                                                       |
+| Replay the opening from the main menu or results | I                                                                    |
+| Play again on the results screen                 | Enter                                                                |
 
 ### P-12 Shrike
 
 Press **2** to draw the 12-round semiautomatic pistol. Press **V** to turn it over and check the chamber. The orange front post sits between two pale dots on the rear sight. Put the orange dot on the target. Aiming takes 167 ms, and you can strafe faster while aiming with the Shrike than with the Kestrel.
 
 Sprint with **Shift + W** to carry the pistol high in one hand. Click as you come out of the sprint and the game keeps that first shot until the pistol comes level. Tap **R** for a quick magazine change. Fire the last round and the slide locks open until the operator seats a fresh magazine and releases it. Switching weapons preserves each magazine’s round count.
+
+### Phones and tablets
+
+Phones and tablets get touch controls automatically. Add `?touch` to the address to force them on, or `?desktop` to force them off. Hold the device sideways. In portrait the game pauses and asks you to rotate it.
+
+| Action                  | Touch                                                                                 |
+| ----------------------- | ------------------------------------------------------------------------------------- |
+| Move                    | Put your left thumb anywhere on the left side. The stick appears under it             |
+| Sprint                  | Push the stick forward past its ring until it turns orange                            |
+| Look                    | Drag anywhere on the right side                                                       |
+| Fire                    | The large round button. Keep your thumb on it and drag to track a target while firing |
+| Aim                     | Tap the sight button to toggle, or hold it and release to lower the sight             |
+| Jump, crouch            | Up and down chevrons. Crouch toggles                                                  |
+| Reload, inspect         | Circular arrow, eye                                                                   |
+| Switch weapon           | The tag that names the other weapon                                                   |
+| Pause, skip the opening | Top-left bars, the Skip button in the bottom-right                                    |
+
+Looking slows slightly while the view crosses a live drone, so a thumb can settle on a small target. It never pulls the view. **Look sensitivity** in **Settings** scales the swipe speed. The score panel and the Shrike's magazine move to the top of the screen to stay clear of your thumbs.
+
+Touch devices start with a lighter preset: 100% render resolution, no floor reflections and a render target capped at about one million pixels. The Deploy button requests fullscreen and a landscape lock where the browser allows them. iPhone Safari allows neither, so play continues inside the browser UI there. The automated phone test emulates an 844 × 390 touch screen in desktop Chrome. Real phone GPUs haven't been measured yet, so if the frame rate is low, reduce **Render resolution**.
 
 ### Display and controls
 

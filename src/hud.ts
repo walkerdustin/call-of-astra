@@ -1,5 +1,6 @@
 import type { Contact, Drill } from './drill.ts'
 import { targetCount } from './drill.ts'
+import { touchDevice } from './input.ts'
 import { clamp, ramp } from './math.ts'
 import { clock, el, two } from './menu.ts'
 import type { Player } from './player.ts'
@@ -14,6 +15,9 @@ const half = Math.PI * 0.5
 const line = '#d2e8ee5b'
 const fills = { shadow: '#0000009e', soft: '#0b141ccd' }
 const mapScale = 4.46
+// On touch screens the thumbs own the bottom corners, so the score and the
+// pistol's magazine move up under the wave and clock panels.
+const layout = touchDevice ? { score: 398, sidearm: 100 } : { score: 853, sidearm: 786 }
 
 type Label = { birth: number; body: string; score: number; core: boolean }
 type Text = 'Teko' | 'Plex' | 'Barlow'
@@ -236,7 +240,7 @@ export class HUD {
     g.restore()
     const stats = drill.stats
     g.save()
-    g.translate(47, 853)
+    g.translate(47, layout.score)
     this.shape([0, -66, 217, -66, 217, -10, 207, 0, 0, 0], smoke)
     this.rect(0, -66, 3, 66, orange)
     this.text('SCORE', 15, -41, 15, pale)
@@ -269,12 +273,12 @@ export class HUD {
     const low = p.ammo <= 3 && !done
     g.save()
     g.globalAlpha *= p.loadout.equipped
-    g.translate(this.width - 45, 786)
+    g.translate(this.width - 45, layout.sidearm)
     this.shape([-187, 0, 0, 0, 0, 70, -177, 70, -187, 60], smoke)
     this.rect(-3, 0, 3, 70, orange)
     this.text('SHRIKE', -169, 30, 30, white, 'Teko')
     this.text(
-      p.reload ? 'RELOADING' : low ? 'R  RELOAD' : 'SEMI',
+      p.reload ? 'RELOADING' : low ? (touchDevice ? 'RELOAD' : 'R  RELOAD') : 'SEMI',
       -169,
       45,
       12,
@@ -343,7 +347,15 @@ export class HUD {
       g.save()
       g.translate(0, 97)
       this.rect(-58, -20, 116, 32, fills.soft)
-      this.text(p.reload ? 'RELOADING' : '[R] RELOAD', 0, 2, 17, white, 'Barlow', 'center')
+      this.text(
+        p.reload ? 'RELOADING' : touchDevice ? 'RELOAD' : '[R] RELOAD',
+        0,
+        2,
+        17,
+        white,
+        'Barlow',
+        'center',
+      )
       this.rect(-58, 12, 116 * (p.reload ? p.reload / p.reloadTime : 1), 3, orange)
       g.restore()
     }
@@ -369,6 +381,8 @@ export class HUD {
       this.rect(-62, 27, 124, 3, orange)
       g.restore()
     }
+    // Touch controls label themselves with icons in place of key hints.
+    if (touchDevice) return
     if (this.armedAt < 0 && drill.armed) this.armedAt = time
     const alpha = this.armedAt < 0 ? 1 : 1 - ramp(0, 0.38, time - this.armedAt)
     if (alpha <= 0) return

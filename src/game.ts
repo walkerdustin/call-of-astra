@@ -1,12 +1,14 @@
+import { Vector3 } from 'three'
 import type { Model } from './assets.ts'
 import { Director } from './director.ts'
 import { Drill, type Results } from './drill.ts'
 import { Effects } from './effects.ts'
 import { HUD } from './hud.ts'
-import { Input, idle, type Controls } from './input.ts'
+import { Input, idle, touchDevice, type Controls } from './input.ts'
 import { PlayKeyboard, holdKeys, movementKeys } from './keyboard.ts'
-import { clamp, damp, ramp } from './math.ts'
-import { Menu, el, notice } from './menu.ts'
+import { clamp, damp, mix, ramp } from './math.ts'
+import { Menu, el, enterFullscreen, notice } from './menu.ts'
+import { TouchControls } from './touch.ts'
 import { Player } from './player.ts'
 import { Stage } from './render.ts'
 import { introSeconds, opening } from './shared.ts'
@@ -16,6 +18,8 @@ import { Pistol } from './pistol.ts'
 
 type Mode = 'home' | 'intro' | 'play' | 'report'
 const nextFrame = () => new Promise<number>(resolve => requestAnimationFrame(resolve))
+const ahead = new Vector3(),
+  toward = new Vector3()
 
 export class Game {
   stage: Stage
@@ -33,6 +37,7 @@ export class Game {
   time = 0
   cinematic = 0
   private keyboard = new PlayKeyboard()
+  private touch: TouchControls | null
   private replayFrom: 'home' | Results | null = null
   private finished = 0
   private previous = 0
@@ -70,6 +75,14 @@ export class Game {
       if (!id || id === 'scale' || id === 'reflection') this.pendingSize = true
       this.mix()
     })
+    this.touch = touchDevice
+      ? new TouchControls(this.input, {
+          pause: () => this.pause(),
+          skip: () => {
+            if (this.mode === 'intro') this.finishIntro(false)
+          },
+        })
+      : null
     this.resize()
   }
   async prepare(manual: boolean) {
@@ -216,6 +229,19 @@ export class Game {
     }
   }
   private async grabControls() {
+    if (this.touch) {
+      // Phones have no pointer or keyboard capture. Fullscreen and a landscape
+      // lock are best effort. iPhone Safari refuses both.
+      try {
+        if (!document.fullscreenElement) await enterFullscreen()
+        await (screen.orientation as ScreenOrientation & { lock?(o: string): Promise<void> }).lock?.(
+          'landscape',
+        )
+      } catch {
+        /* Play continues inside the browser UI. */
+      }
+      return
+    }
     const surface = this.stage.renderer.domElement
     const ticket = ++this.captureTicket
     const retry = this.pointer === 'retry'
@@ -324,13 +350,17 @@ export class Game {
       { passive: false },
     )
     window.addEventListener('blur', () => this.pause())
+    // The rotate prompt covers a portrait screen, so hold the action behind it.
+    matchMedia('(orientation: portrait)').addEventListener('change', e => {
+      if (this.touch && e.matches && this.mode !== 'home' && this.mode !== 'report') this.pause()
+    })
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.pause()
       else this.hud.resetFps()
     })
     document.addEventListener('pointerlockchange', () => this.lockChanged())
     document.addEventListener('fullscreenchange', () => {
-      if (this.menu.view || this.replayFrom) return
+      if (this.menu.view || this.replayFrom || this.touch) return
       if (document.fullscreenElement) void this.keyboard.acquire()
       else {
         this.keyboard.release()
@@ -424,7 +454,26 @@ export class Game {
     this.sound.track(drill)
     stage.telemetry.refresh(time, drill.wave, drill.remaining)
   }
+  /** Touch look slows near a live drone, like the aim friction of console
+   * and mobile shooters. It never pulls the view toward a target. */
+  private friction(control: Controls) {
+    if (!control.dx && !control.dy) return control
+    const camera = this.stage.camera
+    camera.getWorldDirection(ahead)
+    let factor = 1
+    for (const a of this.drill.targets) {
+      if (!a.visible || a.status !== 'live') continue
+      toward.subVectors(a.position, camera.position)
+      const reach = Math.atan2(0.82, toward.length())
+      factor = Math.min(factor, mix(0.42, 1, clamp(ahead.angleTo(toward) / reach)))
+    }
+    return { ...control, dx: control.dx * factor, dy: control.dy * factor }
+  }
   play(dt: number, control: Controls) {
+    if (this.touch) {
+      control = this.friction(control)
+      this.touch.update(this.player)
+    }
     this.advance(dt, control)
     this.stage.draw(this.time)
     this.hud.draw(this.player, this.drill, this.time, this.keyboard.locked)
@@ -455,6 +504,7 @@ export class Game {
       this.play(Math.min(dt, 0.164), this.input.sample())
     }
     if (!this.menu.view) this.hud.countFrame(now)
+    this.touch?.show(this.menu.view || this.mode === 'home' || this.mode === 'report' ? 'off' : this.mode)
     requestAnimationFrame(this.frame)
   }
 }

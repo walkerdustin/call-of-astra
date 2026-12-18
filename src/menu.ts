@@ -1,5 +1,5 @@
 import { accuracy, grade, type Results } from './drill.ts'
-import { defaultSensitivity, sensitivityUnit } from './input.ts'
+import { defaultSensitivity, sensitivityUnit, touchDevice } from './input.ts'
 import { clamp } from './math.ts'
 
 export const el = (id: string) => document.getElementById(id)!
@@ -11,12 +11,13 @@ export function clock(t: number, decimal = false) {
 
 const preferencesKey = 'astra.cold-start.preferences'
 const bestKey = 'astra.cold-start.high-score'
+// Phone GPUs get a lighter default. Stage also caps their pixel count.
 const defaults = {
   sensitivity: defaultSensitivity,
   field: 63,
   bob: 100,
-  scale: 120,
-  reflection: true,
+  scale: touchDevice ? 100 : 120,
+  reflection: !touchDevice,
   volume: 78,
   music: 43,
   announcements: true,
@@ -25,7 +26,7 @@ const defaults = {
 type Preferences = typeof defaults
 type Option = keyof Preferences
 const fields: [Option, string, number?, number?, number?, string?][] = [
-  ['sensitivity', 'Mouse sensitivity', 0.1, 10, 0.01, '×'],
+  ['sensitivity', touchDevice ? 'Look sensitivity' : 'Mouse sensitivity', 0.1, 10, 0.01, '×'],
   ['field', 'Vertical field of view', 50, 85, 1, '°'],
   ['bob', 'Walk motion', 0, 125, 5, '%'],
   ['scale', 'Render resolution', 60, 150, 5, '%'],
@@ -53,6 +54,22 @@ const bindings = [
   ['Pause', 'Esc / P'],
   ['Skip intro', 'Space'],
   ['Replay intro', 'I'],
+]
+const touchBindings = [
+  ['Move', 'Left thumb'],
+  ['Look', 'Drag right side'],
+  ['Sprint', 'Push stick past ring'],
+  ['Fire', 'Round button'],
+  ['Aim', 'Tap sight to toggle'],
+  ['Hold to aim', 'Hold sight'],
+  ['Fire while turning', 'Drag from fire'],
+  ['Crouch', 'Chevrons down'],
+  ['Jump', 'Chevrons up'],
+  ['Reload', 'Circular arrow'],
+  ['Inspect', 'Eye'],
+  ['Switch weapon', 'Weapon tag'],
+  ['Pause', 'Top bars'],
+  ['Skip intro', 'Skip'],
 ]
 const screens = ['home', 'pause', 'report', 'options', 'controls'] as const
 type Screen = (typeof screens)[number]
@@ -162,7 +179,8 @@ export class Menu {
       })
       el('fields').append(row)
     }
-    for (const [title, key] of bindings) {
+    if (touchDevice) el('input-kind').textContent = 'Touch screen'
+    for (const [title, key] of touchDevice ? touchBindings : bindings) {
       const row = document.createElement('div')
       const name = document.createElement('span'),
         kbd = document.createElement('kbd')
@@ -211,7 +229,11 @@ export class Menu {
       if (document.fullscreenElement) await document.exitFullscreen()
       else await enterFullscreen()
     } catch {
-      notice('Fullscreen unavailable. Use C or X to crouch.')
+      notice(
+        touchDevice
+          ? 'Fullscreen unavailable in this browser.'
+          : 'Fullscreen unavailable. Use C or X to crouch.',
+      )
     }
   }
   toggle(panel: 'controls' | 'options') {
