@@ -326,7 +326,10 @@ export class Game {
         if (view === 'report') this.lobby()
       }
       if (code === 'KeyP' && view === 'pause') this.resume()
-      if (code === 'Enter' && !(e.target instanceof HTMLButtonElement)) {
+      if (
+        code === 'Enter' &&
+        !(e.target instanceof HTMLButtonElement || e.target instanceof HTMLAnchorElement)
+      ) {
         if (view === 'home') this.enter('deploy')
         if (view === 'pause') this.resume()
         if (view === 'report') this.enter('quick')
@@ -354,9 +357,9 @@ export class Game {
     el('stop-replay').onclick = () => this.finishIntro(false)
     for (const button of document.querySelectorAll<HTMLButtonElement>('.home-button'))
       button.onclick = () => this.lobby()
-    for (const button of document.querySelectorAll<HTMLButtonElement>('main button')) {
-      button.addEventListener('mouseenter', () => this.sound.ui())
-      button.addEventListener('click', () => {
+    for (const control of document.querySelectorAll<HTMLElement>('main button, main a')) {
+      control.addEventListener('mouseenter', () => this.sound.ui())
+      control.addEventListener('click', () => {
         if (this.menu.view) this.sound.ui(true)
       })
     }

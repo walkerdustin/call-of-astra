@@ -1,4 +1,5 @@
 import { accuracy, grade, type Results } from './drill.ts'
+import { file } from './files.ts'
 import { defaultSensitivity, sensitivityUnit, touchDevice } from './input.ts'
 import { clamp } from './math.ts'
 
@@ -213,6 +214,7 @@ export class Menu {
       .querySelectorAll<HTMLButtonElement>('.close')
       .forEach(button => (button.onclick = () => this.back()))
     document.addEventListener('fullscreenchange', () => this.icons())
+    ;(el('creator-cutout') as HTMLImageElement).src = file('art/creator.png')
     this.icons()
   }
   /** Show the adaptive controller's choice in the settings. */

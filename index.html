@@ -113,6 +113,13 @@
         <symbol id="t-pause" viewBox="0 0 24 24">
           <path fill="currentColor" d="M6 4H10V20H6ZM14 4H18V20H14Z" />
         </symbol>
+        <symbol id="linkedin" viewBox="0 0 24 24">
+          <path
+            fill="currentColor"
+            fill-rule="evenodd"
+            d="M19.5 3h-15A1.5 1.5 0 0 0 3 4.5v15A1.5 1.5 0 0 0 4.5 21h15a1.5 1.5 0 0 0 1.5-1.5v-15A1.5 1.5 0 0 0 19.5 3M8.3 18.3H5.7v-8.4h2.6zM7 8.8a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3m11.3 9.5h-2.6v-4.1c0-1 0-2.2-1.4-2.2s-1.6 1.1-1.6 2.1v4.2h-2.6v-8.4h2.5v1.1h.1c.3-.7 1.2-1.4 2.5-1.4 2.7 0 3.1 1.7 3.1 4z"
+          />
+        </symbol>
       </defs>
     </svg>
 
@@ -210,42 +217,57 @@
         </nav>
       </div>
       <div id="report" class="page" hidden>
-        <div class="eyebrow"><i></i> Trial complete</div>
-        <h2>Range clear</h2>
-        <div class="result">
-          <div class="medal"><b id="grade"></b></div>
-          <div><span class="small" id="record">Score</span><strong id="score"></strong></div>
+        <div class="report-main">
+          <div class="eyebrow"><i></i> Trial complete</div>
+          <h2>Range clear</h2>
+          <div class="result">
+            <div class="medal"><b id="grade"></b></div>
+            <div><span class="small" id="record">Score</span><strong id="score"></strong></div>
+          </div>
+          <dl class="stats">
+            <div>
+              <dt>Time</dt>
+              <dd id="time"></dd>
+            </div>
+            <div>
+              <dt>Accuracy</dt>
+              <dd id="accuracy"></dd>
+            </div>
+            <div>
+              <dt>Core hits</dt>
+              <dd id="cores"></dd>
+            </div>
+            <div>
+              <dt>Best chain</dt>
+              <dd id="chain"></dd>
+            </div>
+          </dl>
+          <nav>
+            <button id="replay" class="primary">
+              <svg><use href="#arrow" /></svg>Run again
+              <kbd
+                >Enter <svg><use href="#enter" /></svg
+              ></kbd>
+            </button>
+            <button class="text-button watch">
+              <svg><use href="#film" /></svg>Replay intro <kbd>I</kbd>
+            </button>
+            <button class="text-button home-button">Main menu</button>
+          </nav>
         </div>
-        <dl class="stats">
-          <div>
-            <dt>Time</dt>
-            <dd id="time"></dd>
-          </div>
-          <div>
-            <dt>Accuracy</dt>
-            <dd id="accuracy"></dd>
-          </div>
-          <div>
-            <dt>Core hits</dt>
-            <dd id="cores"></dd>
-          </div>
-          <div>
-            <dt>Best chain</dt>
-            <dd id="chain"></dd>
-          </div>
-        </dl>
-        <nav>
-          <button id="replay" class="primary">
-            <svg><use href="#arrow" /></svg>Run again
-            <kbd
-              >Enter <svg><use href="#enter" /></svg
-            ></kbd>
-          </button>
-          <button class="text-button watch">
-            <svg><use href="#film" /></svg>Replay intro <kbd>I</kbd>
-          </button>
-          <button class="text-button home-button">Main menu</button>
-        </nav>
+        <aside class="report-share">
+          <img id="creator-cutout" alt="" decoding="async" />
+          <a
+            id="linkedin-share"
+            class="linkedin-button"
+            href="https://www.linkedin.com/feed/update/urn:li:ugcPost:7539645153888821248/?dashCommentUrn=urn%3Ali%3Afsd_comment%3A%287539646679671574528%2Curn%3Ali%3AugcPost%3A7539645153888821248%29"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <svg aria-hidden="true"><use href="#linkedin" /></svg>
+            <span>Comment your score on LinkedIn</span>
+          </a>
+        </aside>
       </div>
       <div id="options" class="page" hidden>
         <div class="eyebrow"><i></i> Configuration</div>
